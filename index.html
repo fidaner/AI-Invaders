@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080b18">
+<title>AI Invaders</title>
+<style>
+:root{color-scheme:dark;--bg:#080b18;--ink:#edf2ff;--muted:#92a0ba;--accent:#ff00cc}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 50% 0,#18243e 0%,#080b18 65%);color:var(--ink);overscroll-behavior:none}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:1300px;margin:auto;padding: max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:8px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex-shrink:0}.brand{font-size:clamp(17px,2.5vw,25px);letter-spacing:.08em;font-weight:900;white-space:nowrap}.brand span{color:#ff62d9}.buttons{display:flex;gap:5px}button{font:inherit;font-weight:650;color:var(--ink);background:#1b273e;border:1px solid #43516c;border-radius:8px;padding:8px 12px;cursor:pointer;touch-action:manipulation}button:hover{background:#2b3953}button:focus-visible{outline:2px solid #ff62d9;outline-offset:2px}button[aria-pressed=true]{background:#4c1550;border-color:#ff62d9}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+#frame{position:relative;overflow:hidden;background:#070b19;border:1px solid #35425e;border-radius:12px;box-shadow:0 14px 56px #0009;touch-action:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:linear-gradient(135deg,#060b1bd9,#111b30de);z-index:2}
+#overlay[hidden]{display:none}.panel{width:min(100%,380px);max-height:100%;overflow:auto;padding:18px 16px}.eyebrow{color:#ff7adc;font-size:11px;letter-spacing:.19em;font-weight:800}.headline{margin:8px 0 12px;font-size:clamp(30px,6vw,64px);line-height:.95;font-weight:950;letter-spacing:-.06em}.panel p{color:#b7c3db;line-height:1.5;font-size:14px;margin:0 0 18px}.logo-row{display:flex;justify-content:center;gap:22px;margin:0 0 24px}.logo-row img{width:36px;height:36px;object-fit:contain}.primary{background:#e9f0ff;color:#11192b;width:100%;border:none;padding:14px;border-radius:9px;font-weight:900;letter-spacing:.09em}.primary:hover{background:#fff}.hint{font-size:12px;color:#8492ac;margin-top:12px;line-height:1.5}footer{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--muted);font-size:11px;flex-shrink:0}footer a{color:inherit}
+@media(max-width:520px){#app{gap:6px}button{padding:7px 9px;font-size:12px}.brand{font-size:17px}.panel{padding:10px 4px}.logo-row{gap:17px;margin-bottom:18px}footer{font-size:10px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div class="brand">AI <span>INVADERS</span></div><div class="buttons"><button id="auto" aria-pressed="false" title="Toggle automatic fire">Auto</button><button id="sound" aria-pressed="true">Sound</button><button id="pause">Pause</button><button id="restart">Restart</button></div></header>
+<div id="stage"><div id="frame"><canvas id="game" aria-label="AI Invaders game"></canvas>
+<div id="overlay"><div class="panel"><div class="eyebrow">MATHEMATICAL SPACE SHOOTER</div><div id="headline" class="headline">AI<br>INVADERS</div><div id="logoRow" class="logo-row"></div><p id="message">One fighter. Four AI models. Infinite mathematical chaos.</p><button class="primary" id="play" disabled>LOADING</button><div id="hint" class="hint"></div></div></div></div></div>
+<footer><span id="controls">WASD / Arrows · Space to fire · P pause · M sound</span><span>SVG artwork: <a href="https://github.com/lobehub/lobe-icons" target="_blank" rel="noopener">LobeHub</a></span></footer>
+</div>
+<script>
+"use strict";
+// Port of ai_swarm_split.py. The original geometry, hit points, scoring, and
+// synthesized PCM waveforms are retained. The browser renders the embedded
+// original SVGs directly at a high pixel density.
+const SVG_DATA = ["data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjZmZmZmZmIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGhlaWdodD0iNTEyIiBzdHlsZT0iZmxleDpub25lO2xpbmUtaGVpZ2h0OjEiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjUxMiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+T3BlbkFJPC90aXRsZT48cGF0aCBkPSJNOS4yMDUgOC42NTh2LTIuMjZjMC0uMTkuMDcyLS4zMzMuMjM4LS40MjhsNC41NDMtMi42MTZjLjYxOS0uMzU3IDEuMzU2LS41MjMgMi4xMTctLjUyMyAyLjg1NCAwIDQuNjYyIDIuMjEyIDQuNjYyIDQuNTY2IDAgLjE2NyAwIC4zNTctLjAyNC41NDdsLTQuNzEtMi43NTlhLjc5Ny43OTcgMCAwMC0uODU2IDBsLTUuOTcgMy40NzN6bTEwLjYwOSA4LjhWMTIuMDZjMC0uMzMzLS4xNDMtLjU3LS40MjktLjczN2wtNS45Ny0zLjQ3MyAxLjk1LTEuMTE4YS40MzMuNDMzIDAgMDEuNDc2IDBsNC41NDMgMi42MTdjMS4zMDkuNzYgMi4xODkgMi4zNzggMi4xODkgMy45NDggMCAxLjgwOC0xLjA3IDMuNDczLTIuNzYgNC4xNjN6TTcuODAyIDEyLjcwM2wtMS45NS0xLjE0MmMtLjE2Ny0uMDk1LS4yMzktLjIzOC0uMjM5LS40MjhWNS44OTljMC0yLjU0NSAxLjk1LTQuNDcyIDQuNTkxLTQuNDcyIDEgMCAxLjkyNy4zMzMgMi43MTIuOTI4TDguMjMgNS4wNjdjLS4yODUuMTY2LS40MjguNDA0LS40MjguNzM3djYuODk4ek0xMiAxNS4xMjhsLTIuNzk1LTEuNTd2LTMuMzNMMTIgOC42NThsMi43OTUgMS41N3YzLjMzTDEyIDE1LjEyOHptMS43OTYgNy4yM2MtMSAwLTEuOTI3LS4zMzItMi43MTItLjkyN2w0LjY4Ni0yLjcxMmMuMjg1LS4xNjYuNDI4LS40MDQuNDI4LS43Mzd2LTYuODk4bDEuOTc0IDEuMTQyYy4xNjcuMDk1LjIzOC4yMzguMjM4LjQyOHY1LjIzM2MwIDIuNTQ1LTEuOTc0IDQuNDcyLTQuNjE0IDQuNDcyem0tNS42MzctNS4zMDNsLTQuNTQ0LTIuNjE3Yy0xLjMwOC0uNzYxLTIuMTg4LTIuMzc4LTIuMTg4LTMuOTQ4QTQuNDgyIDQuNDgyIDAgMDE0LjIxIDYuMzI3djUuNDIzYzAgLjMzMy4xNDMuNTcxLjQyOC43MzhsNS45NDcgMy40NDktMS45NSAxLjExOGEuNDMyLjQzMiAwIDAxLS40NzYgMHptLS4yNjIgMy45Yy0yLjY4OCAwLTQuNjYyLTIuMDIxLTQuNjYyLTQuNTE5IDAtLjE5LjAyNC0uMzguMDQ3LS41N2w0LjY4NiAyLjcxYy4yODYuMTY3LjU3MS4xNjcuODU2IDBsNS45Ny0zLjQ0OHYyLjI2YzAgLjE5LS4wNy4zMzMtLjIzNy40MjhsLTQuNTQzIDIuNjE2Yy0uNjE5LjM1Ny0xLjM1Ni41MjMtMi4xMTcuNTIzem01Ljg5OSAyLjgzYTUuOTQ3IDUuOTQ3IDAgMDA1LjgyNy00Ljc1NkMyMi4yODcgMTguMzM5IDI0IDE1Ljg0IDI0IDEzLjI5NmMwLTEuNjY1LS43MTMtMy4yODItMS45OTgtNC40NDguMTE5LS41LjE5LS45OTkuMTktMS40OTggMC0zLjQwMS0yLjc1OS01Ljk0Ny01Ljk0Ni01Ljk0Ny0uNjQyIDAtMS4yNi4wOTUtMS44OC4zMUE1Ljk2MiA1Ljk2MiAwIDAwMTAuMjA1IDBhNS45NDcgNS45NDcgMCAwMC01LjgyNyA0Ljc1N0MxLjcxMyA1LjQ0NyAwIDcuOTQ1IDAgMTAuNDljMCAxLjY2Ni43MTMgMy4yODMgMS45OTggNC40NDgtLjExOS41LS4xOSAxLS4xOSAxLjQ5OSAwIDMuNDAxIDIuNzU5IDUuOTQ2IDUuOTQ2IDUuOTQ2LjY0MiAwIDEuMjYtLjA5NSAxLjg4LS4zMDlhNS45NiA1Ljk2IDAgMDA0LjE2MiAxLjcxM3oiPjwvcGF0aD48L3N2Zz4=", "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjUxMiIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSI1MTIiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkNsYXVkZTwvdGl0bGU+PHBhdGggZD0iTTQuNzA5IDE1Ljk1NWw0LjcyLTIuNjQ3LjA4LS4yMy0uMDgtLjEyOEg5LjJsLS43OS0uMDQ4LTIuNjk4LS4wNzMtMi4zMzktLjA5Ny0yLjI2Ni0uMTIyLS41NzEtLjEyMUwwIDExLjc4NGwuMDU1LS4zNTIuNDgtLjMyMS42ODYuMDYgMS41Mi4xMDMgMi4yNzguMTU4IDEuNjUyLjA5NyAyLjQ0OS4yNTVoLjM4OWwuMDU1LS4xNTctLjEzNC0uMDk4LS4xMDMtLjA5Ny0yLjM1OC0xLjU5Ni0yLjU1Mi0xLjY4OC0xLjMzNi0uOTcyLS43MjQtLjQ5MS0uMzY0LS40NjItLjE1OC0xLjAwOC42NTYtLjcyMi44ODEuMDYuMjI1LjA2MS44OTMuNjg2IDEuOTA4IDEuNDc2IDIuNDkxIDEuODMzLjM2NS4zMDQuMTQ1LS4xMDMuMDE5LS4wNzMtLjE2NC0uMjc0LTEuMzU1LTIuNDQ2LTEuNDQ2LTIuNDktLjY0NC0xLjAzMi0uMTctLjYxOWEyLjk3IDIuOTcgMCAwMS0uMTA0LS43MjlMNi4yODMuMTM0IDYuNjk2IDBsLjk5Ni4xMzQuNDIuMzY0LjYyIDEuNDE0IDEuMDAyIDIuMjI5IDEuNTU1IDMuMDMuNDU2Ljg5OC4yNDMuODMyLjA5MS4yNTVoLjE1OFY5LjAxbC4xMjgtMS43MDYuMjM3LTIuMDk1LjIzLTIuNjk1LjA4LS43Ni4zNzYtLjkxLjc0Ny0uNDkyLjU4NC4yOC40OC42ODUtLjA2Ny40NDQtLjI4NiAxLjg1MS0uNTU5IDIuOTAzLS4zNjQgMS45NDJoLjIxMmwuMjQzLS4yNDIuOTg1LTEuMzA2IDEuNjUyLTIuMDY0LjczLS44Mi44NS0uOTA0LjU0Ny0uNDMxaDEuMDMzbC43NiAxLjEyOS0uMzQgMS4xNjYtMS4wNjQgMS4zNDctLjg4MSAxLjE0Mi0xLjI2NCAxLjctLjc5IDEuMzYuMDczLjExLjE4OC0uMDIgMi44NTYtLjYwNiAxLjU0My0uMjggMS44NDEtLjMxNS44MzMuMzg4LjA5MS4zOTUtLjMyOC44MDctMS45NjkuNDg2LTIuMzA5LjQ2Mi0zLjQzOS44MTMtLjA0Mi4wMy4wNDkuMDYxIDEuNTQ5LjE0Ni42NjIuMDM2aDEuNjIybDMuMDIuMjI1Ljc5LjUyMi40NzQuNjM4LS4wNzkuNDg1LTEuMjE1LjYyLTEuNjQtLjM4OS0zLjgyOS0uOTEtMS4zMTItLjMyOWgtLjE4MnYuMTFsMS4wOTMgMS4wNjggMi4wMDYgMS44MSAyLjUwOSAyLjMzLjEyNy41NzgtLjMyMi40NTUtLjM0LS4wNDktMi4yMDUtMS42NTctLjg1MS0uNzQ3LTEuOTI2LTEuNjJoLS4xMjh2LjE3bC40NDQuNjQ5IDIuMzQ1IDMuNTIxLjEyMiAxLjA4LS4xNy4zNTMtLjYwOC4yMTMtLjY2OC0uMTIyLTEuMzc0LTEuOTI1LTEuNDE1LTIuMTY3LTEuMTQzLTEuOTQzLS4xNC4wOC0uNjc0IDcuMjU0LS4zMTYuMzctLjcyOS4yOC0uNjA3LS40NjEtLjMyMi0uNzQ3LjMyMi0xLjQ3Ni4zODktMS45MjQuMzE1LTEuNTMuMjg2LTEuOS4xNy0uNjMyLS4wMTItLjA0Mi0uMTQuMDE4LTEuNDM0IDEuOTY3LTIuMTggMi45NDUtMS43MjYgMS44NDUtLjQxNC4xNjQtLjcxNy0uMzcuMDY3LS42NjIuNDAxLS41ODkgMi4zODgtMy4wMzYgMS40NC0xLjg4Mi45My0xLjA4Ni0uMDA2LS4xNThoLS4wNTVMNC4xMzIgMTguNTZsLTEuMTMuMTQ2LS40ODctLjQ1Ni4wNjEtLjc0Ni4yMzEtLjI0MyAxLjkwOC0xLjMxMi0uMDA2LjAwNnoiIGZpbGw9IiNEOTc3NTciIGZpbGwtcnVsZT0ibm9uemVybyI+PC9wYXRoPjwvc3ZnPg==", "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjZmZmZmZmIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGhlaWdodD0iNTEyIiBzdHlsZT0iZmxleDpub25lO2xpbmUtaGVpZ2h0OjEiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjUxMiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+R3JvazwvdGl0bGU+PHBhdGggZD0iTTkuMjcgMTUuMjlsNy45NzgtNS44OTdjLjM5MS0uMjkuOTUtLjE3NyAxLjEzNy4yNzIuOTggMi4zNjkuNTQyIDUuMjE1LTEuNDEgNy4xNjktMS45NTEgMS45NTQtNC42NjcgMi4zODItNy4xNDkgMS40MDZsLTIuNzExIDEuMjU3YzMuODg5IDIuNjYxIDguNjExIDIuMDAzIDExLjU2Mi0uOTUzIDIuMzQxLTIuMzQ0IDMuMDY2LTUuNTM5IDIuMzg4LTguNDJsLjAwNi4wMDdjLS45ODMtNC4yMzIuMjQyLTUuOTI0IDIuNzUtOS4zODMuMDYtLjA4Mi4xMi0uMTY0LjE3OS0uMjQ4bC0zLjMwMSAzLjMwNXYtLjAxTDkuMjY3IDE1LjI5Mk03LjYyMyAxNi43MjNjLTIuNzkyLTIuNjctMi4zMS02LjgwMS4wNzEtOS4xODQgMS43NjEtMS43NjMgNC42NDctMi40ODMgNy4xNjYtMS40MjVsMi43MDUtMS4yNWE3LjgwOCA3LjgwOCAwIDAwLTEuODI5LTFBOC45NzUgOC45NzUgMCAwMDUuOTg0IDUuODNjLTIuNTMzIDIuNTM2LTMuMzMgNi40MzYtMS45NjIgOS43NjQgMS4wMjIgMi40ODctLjY1MyA0LjI0Ni0yLjM0IDYuMDIyLS41OTkuNjMtMS4xOTkgMS4yNTktMS42ODIgMS45MjVsNy42Mi02LjgxNSI+PC9wYXRoPjwvc3ZnPg==", "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjUxMiIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSI1MTIiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkdlbWluaTwvdGl0bGU+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9IiMzMTg2RkYiPjwvcGF0aD48cGF0aCBkPSJNMjAuNjE2IDEwLjgzNWExNC4xNDcgMTQuMTQ3IDAgMDEtNC40NS0zLjAwMSAxNC4xMTEgMTQuMTExIDAgMDEtMy42NzgtNi40NTIuNTAzLjUwMyAwIDAwLS45NzUgMCAxNC4xMzQgMTQuMTM0IDAgMDEtMy42NzkgNi40NTIgMTQuMTU1IDE0LjE1NSAwIDAxLTQuNDUgMy4wMDFjLS42NS4yOC0xLjMxOC41MDUtMi4wMDIuNjc4YS41MDIuNTAyIDAgMDAwIC45NzVjLjY4NC4xNzIgMS4zNS4zOTcgMi4wMDIuNjc3YTE0LjE0NyAxNC4xNDcgMCAwMTQuNDUgMy4wMDEgMTQuMTEyIDE0LjExMiAwIDAxMy42NzkgNi40NTMuNTAyLjUwMiAwIDAwLjk3NSAwYy4xNzItLjY4NS4zOTctMS4zNTEuNjc3LTIuMDAzYTE0LjE0NSAxNC4xNDUgMCAwMTMuMDAxLTQuNDUgMTQuMTEzIDE0LjExMyAwIDAxNi40NTMtMy42NzguNTAzLjUwMyAwIDAwMC0uOTc1IDEzLjI0NSAxMy4yNDUgMCAwMS0yLjAwMy0uNjc4eiIgZmlsbD0idXJsKCNsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfKSI+PC9wYXRoPjxwYXRoIGQ9Ik0yMC42MTYgMTAuODM1YTE0LjE0NyAxNC4xNDcgMCAwMS00LjQ1LTMuMDAxIDE0LjExMSAxNC4xMTEgMCAwMS0zLjY3OC02LjQ1Mi41MDMuNTAzIDAgMDAtLjk3NSAwIDE0LjEzNCAxNC4xMzQgMCAwMS0zLjY3OSA2LjQ1MiAxNC4xNTUgMTQuMTU1IDAgMDEtNC40NSAzLjAwMWMtLjY1LjI4LTEuMzE4LjUwNS0yLjAwMi42NzhhLjUwMi41MDIgMCAwMDAgLjk3NWMuNjg0LjE3MiAxLjM1LjM5NyAyLjAwMi42NzdhMTQuMTQ3IDE0LjE0NyAwIDAxNC40NSAzLjAwMSAxNC4xMTIgMTQuMTEyIDAgMDEzLjY3OSA2LjQ1My41MDIuNTAyIDAgMDAuOTc1IDBjLjE3Mi0uNjg1LjM5Ny0xLjM1MS42NzctMi4wMDNhMTQuMTQ1IDE0LjE0NSAwIDAxMy4wMDEtNC40NSAxNC4xMTMgMTQuMTEzIDAgMDE2LjQ1My0zLjY3OC41MDMuNTAzIDAgMDAwLS45NzUgMTMuMjQ1IDEzLjI0NSAwIDAxLTIuMDAzLS42Nzh6IiBmaWxsPSJ1cmwoI2xvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8pIj48L3BhdGg+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9InVybCgjbG9iZS1pY29ucy1nZW1pbmktMi1fUl8wXykiPjwvcGF0aD48ZGVmcz48bGluZWFyR3JhZGllbnQgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGlkPSJsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfIiB4MT0iNyIgeDI9IjExIiB5MT0iMTUuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjMDhCOTYyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDhCOTYyIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8iIHgxPSI4IiB4Mj0iMTEuNSIgeTE9IjUuNSIgeTI9IjExIj48c3RvcCBzdG9wLWNvbG9yPSIjRjk0NTQzIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjk0NTQzIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTItX1JfMF8iIHgxPSIzLjUiIHgyPSIxNy41IiB5MT0iMTMuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjRkFCQzEyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIuNDYiIHN0b3AtY29sb3I9IiNGQUJDMTIiIHN0b3Atb3BhY2l0eT0iMCI+PC9zdG9wPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjwvc3ZnPg=="];
+const NAMES=["ChatGPT","Claude","Grok","Gemini"], HP={28:1,40:3,58:6,112:16};
+const PATTERNS=["Logarithmic","Fermat","Rose","Hypotrochoid","Galaxy","Wave spiral"];
+const TAU=Math.PI*2, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), rand=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)], sq=x=>x*x;
+const el=id=>document.getElementById(id), canvas=el("game"), ctx=canvas.getContext("2d"), frame=el("frame"), stage=el("stage");
+const touchMode=matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints>0;
+let W=960,H=800, game=null, state="loading", logos=[], autoFire=touchMode, muted=false, pointer=null, best=0;
+try {best=Number(localStorage.getItem("ai-invaders-best"))||0;} catch{}
+const keys=new Set();
+function chooseWorld(){const narrow=stage.clientWidth/stage.clientHeight<.85; W=narrow?600:960; H=narrow?clamp(Math.round(W*stage.clientHeight/stage.clientWidth),800,1280):800;}
+function resize(){const fit=Math.min(stage.clientWidth/W,stage.clientHeight/H);const w=Math.max(1,Math.floor(W*fit)),h=Math.max(1,Math.floor(H*fit));frame.style.width=w+"px";frame.style.height=h+"px";const dpr=Math.min(3,devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
+new ResizeObserver(resize).observe(stage);
+function saveBest(){if(game.score>best){best=game.score;try{localStorage.setItem("ai-invaders-best",String(best))}catch{}}}
+function makeStars(){return Array.from({length:160},()=>({x:rand(0,W),y:rand(0,H),v:rand(30,180)}));}
+function node(x,y,size,kind){return {x,y,size,kind,hp:HP[size],alive:true};}
+function formation(wave, pattern){
+ const arms=pattern==="Logarithmic"?2:["Galaxy","Hypotrochoid"].includes(pattern)?3:4;
+ const steps=Math.min(13,7+Math.floor(wave/3)), radius=215, nodes=[node(0,0,112,(wave-1)%4)], groups=[];
+ for(let j=0;j<steps;j++){
+  const u=j/(steps-1), group=[];
+  for(let k=0;k<arms;k++){
+   const phase=TAU*k/arms;let r,a;
+   switch(pattern){
+    case "Logarithmic":r=radius*Math.exp(1.65*(u-1));a=1.05*TAU*u+phase;break;
+    case "Fermat":r=radius*Math.sqrt(.08+.92*u);a=.85*TAU*u+phase;break;
+    case "Rose":a=phase+(u-.5)*Math.PI/arms*.9;r=radius*(.32+.68*Math.sin(Math.PI*u));break;
+    case "Hypotrochoid":{let t=TAU*(j*arms+k)/(steps*arms),x=radius*(.72*Math.cos(t)+.28*Math.cos(2*t)),y=radius*(.72*Math.sin(t)-.28*Math.sin(2*t));r=Math.hypot(x,y);a=Math.atan2(y,x);break;}
+    case "Galaxy":r=radius*(.24+.76*u);a=.75*TAU*u+phase;break;
+    default:r=radius*(.24+.76*u);a=.85*TAU*u+phase+.12*Math.sin(TAU*u);
+   }
+   const d=[1,3,2,3][j%4],size=[112,58,40,28][d];group.push(node(r*Math.cos(a),r*Math.sin(a),size,(j+k+wave)%4));
+  }groups.push(group);
+ }
+ const fits=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*.92>=(a.size+b.size)/2+3;
+ groups.sort((a,b)=>b[0].size-a[0].size);
+ for(const group of groups)if(group.every((a,i)=>nodes.every(b=>fits(a,b))&&group.slice(0,i).every(b=>fits(a,b))))nodes.push(...group);
+ return nodes;
+}
+function world(s,n){const r=Math.hypot(n.x,n.y)*(1+.08*Math.sin(s.age*1.3)),a=Math.atan2(n.y,n.x)+s.age*s.spin*s.speed;return [s.x+s.drift*Math.sin(s.age*s.frequency+s.phase)+r*Math.cos(a),s.y+r*Math.sin(a)];}
+function spin(s,n){return -s.age*(1.4+112/n.size*.35)*s.spin;}
+function fall(){return 65+Math.min(game.wave,35)*3;}
+function newWave(){const g=game;g.wave++;g.pattern=PATTERNS[(g.wave-1)%PATTERNS.length];let margin=280;
+ g.swarms.push({x:rand(margin,W-margin),y:-290,age:0,nodes:formation(g.wave,g.pattern),spin:pick([-1,1]),speed:rand(.65,1.15),drift:rand(15,30),frequency:rand(.45,.75),phase:rand(0,TAU),vx:0,vy:0});
+ g.spawn=Math.max(2.2,4.8-g.wave*.10);audio.play("wave");}
+function split(s,n,x,y){const size=n.size===112?40:28,count=n.size===112?3:2,phase=rand(0,TAU);for(let k=0;k<count;k++){const a=phase+TAU*k/count;game.swarms.push({x,y,age:0,nodes:[node(0,0,size,n.kind)],spin:pick([-1,1]),speed:.8,drift:0,frequency:0,phase:0,vx:Math.cos(a)*100,vy:Math.sin(a)*100});}}
+function fade(s,n,x,y,alpha){n.alive=false;game.fading.push({kind:n.kind,size:n.size,x,y,remaining:.30,alpha,rot:spin(s,n)});}
+function damage(s,n,x,y,random=Math.random){if(!n.alive)return;n.hp--;if(n.hp<=0){fade(s,n,x,y,1/HP[n.size]);game.score+=10*HP[n.size];audio.play(n.size===112?"giant":"boom");}
+ else if(n.size>=58&&n.hp===Math.floor(HP[n.size]/2)&&random()<.4){fade(s,n,x,y,(n.hp+1)/HP[n.size]);split(s,n,x,y);game.score+=5*HP[n.size];audio.play("giant");}
+ else audio.play("hit");saveBest();}
+function burst(x,y){for(let i=0;i<12;i++)game.particles.push({x,y,vx:rand(-160,160),vy:rand(-160,160),life:.45});}
+function reset(){chooseWorld();resize();game={x:W/2,y:H-100,lives:3,score:0,wave:0,pattern:"",swarms:[],shots:[],bombs:[],particles:[],fading:[],stars:makeStars(),spawn:0,cool:0,immune:0};pointer=null;keys.clear();}
+function update(dt){
+ const g=game;let dx=Number(keys.has("ArrowRight")||keys.has("d"))-Number(keys.has("ArrowLeft")||keys.has("a")),dy=Number(keys.has("ArrowDown")||keys.has("s"))-Number(keys.has("ArrowUp")||keys.has("w"));
+ if(dx||dy){let m=Math.hypot(dx,dy);g.x+=dx/m*370*dt;g.y+=dy/m*370*dt;}
+ g.x=clamp(g.x,48,W-48);g.y=clamp(g.y,65,H-45);g.cool-=dt;g.immune=Math.max(0,g.immune-dt);g.spawn-=dt;
+ if((autoFire||keys.has(" ")||pointer?.fire)&&g.cool<=0){for(const dx of [-40,40])g.shots.push({x:g.x+dx,y:g.y-24});g.cool=.13;audio.play("laser");}
+ if(g.spawn<=0)newWave();
+ for(const s of g.swarms){s.age+=dt;s.y+=fall()*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vx*=Math.exp(-1.2*dt);s.vy*=Math.exp(-1.2*dt);s.nodes=s.nodes.filter(n=>n.alive);}
+ g.swarms=g.swarms.filter(s=>s.y<H+300&&s.x>-300&&s.x<W+300&&s.nodes.length);
+ const targets=g.swarms.flatMap(s=>s.nodes.map(n=>{let [x,y]=world(s,n);return {s,n,x,y};}));
+ const visible=targets.filter(t=>t.y>40&&t.y<H-100&&t.x>0&&t.x<W);
+ if(visible.length&&Math.random()<dt*Math.min(7,1.5+g.wave*.24)){const {x,y}=pick(visible),vx=g.x-x,vy=g.y-y,m=Math.hypot(vx,vy);if(m){const sp=180+Math.min(g.wave,30)*4;g.bombs.push({x,y,vx:vx/m*sp,vy:vy/m*sp});audio.play("enemy");}}
+ // Swept vertical projectiles avoid skipping small logos between frames.
+ g.shots=g.shots.filter(b=>{const prev=b.y;b.y-=720*dt;if(b.y<-20)return false;let closest=null;for(const t of targets){if(!t.n.alive)continue;let r=t.n.size*.48+3,y=clamp(t.y,b.y,prev);if(sq(b.x-t.x)+sq(y-t.y)<sq(r)&&(!closest||t.y>closest.y))closest=t;}if(closest){damage(closest.s,closest.n,closest.x,closest.y);return false;}return true;});
+ let hit=false;
+ g.bombs=g.bombs.filter(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20)return false;if(sq(b.x-g.x)+sq(b.y-g.y)<17**2){hit=true;return false;}return true;});
+ for(const {s,n,x,y} of targets)if(n.alive&&sq(x-g.x)+sq(y-g.y)<sq(n.size*.42+12)){fade(s,n,x,y,n.hp/HP[n.size]);hit=true;}
+ if(hit&&g.immune<=0){g.lives--;g.immune=1.8;burst(g.x,g.y);audio.play("damage");if(g.lives<=0){state="over";saveBest();showOverlay();audio.pauseMusic();}}
+ for(const q of g.fading){q.remaining-=dt;q.y+=fall()*dt;q.rot+=Math.PI/2*dt;}g.fading=g.fading.filter(q=>q.remaining>0);
+ for(const q of g.particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;}g.particles=g.particles.filter(q=>q.life>0);
+ for(const s of g.stars)s.y=(s.y+s.v*dt)%H;
+}
+function line(x,y,x2,y2,color,width=1){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
+function circle(x,y,r,c){ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=c;ctx.fill();}
+function poly(points,c){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=c;ctx.fill();}
+function fighter(x,y){ctx.save();ctx.translate(x-50,y-50);for(const side of [-1,1])for(const dy of [0,13]){const pts=a=>a.map(([x,y])=>[50+side*x,y+dy]);poly(pts([[7,39],[39,49],[40,65],[8,60]]),"#adb9c5");poly(pts([[13,43],[34,49],[34,54],[13,49]]),"#a62c38");line(50+side*40,30+dy,50+side*40,73+dy,"#e8edf0",4);circle(50+side*13,65+dy,5,"#ff794b");}poly([[50,5],[59,43],[58,78],[42,78],[41,43]],"#e4e8e9");poly([[50,25],[55,40],[45,40]],"#344e68");line(50,9,50,23,"#b52d3b",3);ctx.restore();}
+function logo(kind,size,x,y,angle,alpha){const img=logos[kind];if(!img)return;ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=clamp(alpha,0,1);const k=size/Math.max(img.naturalWidth,img.naturalHeight),w=img.naturalWidth*k,h=img.naturalHeight*k;ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore();}
+function render(){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.fillStyle="#070b19";ctx.fillRect(0,0,W,H);if(!game)return;const g=game;
+ for(const s of g.stars)line(s.x,s.y,s.x,s.y+s.v/45,"#53617c");
+ for(const s of g.swarms)for(const n of s.nodes)if(n.alive){const [x,y]=world(s,n);logo(n.kind,n.size,x,y,spin(s,n),n.hp/HP[n.size]);}
+ for(const q of g.fading)logo(q.kind,q.size,q.x,q.y,q.rot,q.alpha*q.remaining/.30);
+ for(const b of g.shots)line(b.x,b.y,b.x,b.y+15,"#ff414b",3);
+ for(const b of g.bombs){circle(b.x,b.y,8,"#ff00cc22");circle(b.x,b.y,5,"#ff00cc");}
+ for(const q of g.particles)circle(q.x,q.y,Math.max(1,q.life*9),"#ff9c55");
+ if(g.immune<=0||Math.floor(g.immune*12)%2===0)fighter(g.x,g.y);
+ const gradient=ctx.createLinearGradient(0,0,0,64);gradient.addColorStop(0,"#070b19ee");gradient.addColorStop(1,"#070b1900");ctx.fillStyle=gradient;ctx.fillRect(0,0,W,68);
+ ctx.font="bold 22px ui-monospace,monospace";ctx.fillStyle="#edf2ff";ctx.textAlign="left";ctx.fillText("SCORE "+String(g.score).padStart(6,"0"),18,28);ctx.textAlign="right";ctx.fillText("LIVES "+g.lives+"  WAVE "+g.wave,W-18,28);
+ ctx.font="16px ui-monospace,monospace";ctx.fillStyle="#a2b4d4";ctx.textAlign="left";ctx.fillText(g.pattern.toUpperCase(),18,50);ctx.textAlign="right";ctx.fillText("BEST "+best,W-18,50);
+}
+const audio={
+ ac:null,master:null,buffers:{},music:null,
+ // Recreate the original Python PCM sounds and four-second musical loop.
+ async unlock(){try{if(!this.ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.ac=new C();this.master=this.ac.createGain();this.master.gain.value=muted?0:.7;this.master.connect(this.ac.destination);const rate=22050;
+ const make=(d,fn)=>{let b=this.ac.createBuffer(1,Math.round(rate*d),rate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=clamp(fn(i/rate),-1,1);return b;};
+ const specs={laser:[1200,260,.12,.16,0],enemy:[420,760,.15,.12,0],hit:[180,85,.08,.18,.5],boom:[130,35,.32,.25,.8],giant:[90,24,.8,.32,.8],damage:[300,45,.45,.28,.5],wave:[330,880,.35,.16,0]};
+ for(const [name,[a,b,d,v,noise]] of Object.entries(specs))this.buffers[name]=make(d,t=>v*Math.min(1,t/.005)*(1-t/d)**2*(Math.sin(TAU*(a*t+(b-a)*t*t/(2*d)))+noise*rand(-1,1)));
+ const notes=[110,130.81,164.81,196,110,130.81,164.81,220,98,123.47,146.83,196,98,123.47,146.83,174.61];
+ this.buffers.music=make(4,t=>{const step=Math.floor(t/.25)%16,u=t%.25,f=notes[step],bass=notes[Math.floor(step/4)*4]/2,env=Math.min(1,u/.008)*Math.exp(-9*u);return .065*env*(Math.sin(TAU*f*u)+.35*Math.sin(TAU*2*f*u))+.045*Math.sin(TAU*bass*t)*Math.min(1,u/.015)*Math.exp(-3*u);});}
+ await this.ac.resume();if(state==="playing")this.startMusic();}catch(e){console.warn("Audio unavailable",e);}},
+ play(name){if(!this.ac||muted||!this.buffers[name]||this.ac.state!=="running")return;const s=this.ac.createBufferSource();s.buffer=this.buffers[name];s.connect(this.master);s.start();},
+ startMusic(){if(!this.ac||!this.buffers.music||this.music||this.ac.state!=="running")return;const s=this.ac.createBufferSource();s.buffer=this.buffers.music;s.loop=true;s.connect(this.master);s.start();this.music=s;},
+ pauseMusic(){if(this.music){this.music.stop();this.music=null;}},
+ toggle(){muted=!muted;if(this.master)this.master.gain.value=muted?0:.7;el("sound").textContent=muted?"Muted":"Sound";el("sound").setAttribute("aria-pressed",String(!muted));if(!muted)this.unlock();}
+};
+function showOverlay(){const over=state==="over",pause=state==="paused";el("overlay").hidden=state==="playing";el("logoRow").style.display=over||pause?"none":"flex";el("headline").innerHTML=over?"GAME<br>OVER":pause?"PAUSED":"AI<br>INVADERS";el("message").textContent=over?"Score "+game.score+" · Best "+best:pause?"Take a breath. The models can wait.":"One fighter. Four AI models. Infinite mathematical chaos.";el("play").textContent=over?"PLAY AGAIN":pause?"RESUME":"PLAY";el("pause").textContent=pause?"Resume":"Pause";}
+function start(){if(state==="loading")return;if(state!=="paused")reset();state="playing";showOverlay();audio.unlock();}
+function togglePause(){if(state==="playing"){state="paused";pointer=null;keys.clear();audio.pauseMusic();showOverlay();}else if(state==="paused")start();}
+function toggleAuto(){autoFire=!autoFire;el("auto").setAttribute("aria-pressed",String(autoFire));}
+el("play").onclick=start;el("pause").onclick=togglePause;el("restart").onclick=()=>{if(state!=="loading"){reset();state="playing";showOverlay();audio.unlock();}};el("sound").onclick=()=>audio.toggle();el("auto").onclick=toggleAuto;el("auto").setAttribute("aria-pressed",String(autoFire));
+el("hint").textContent=touchMode?"Drag anywhere in the arena to move. Auto-fire is on.":"WASD or arrow keys to move. Hold Space to fire.";
+if(touchMode)el("controls").textContent="Drag to move · Auto-fire";
+function eventKey(e){return e.key.length===1?e.key.toLowerCase():e.key;}
+addEventListener("keydown",e=>{const k=eventKey(e);if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(k))e.preventDefault();if(e.repeat&&["p","m","r","Escape"].includes(k))return;if(k==="p"||k==="Escape")togglePause();else if(k==="m")audio.toggle();else if(k==="r"&&state!=="loading"){reset();state="playing";showOverlay();audio.unlock();}else if((k==="Enter"||k===" ")&&["ready","over"].includes(state)){start();}else keys.add(k);});
+addEventListener("keyup",e=>keys.delete(eventKey(e)));
+function point(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height];}
+canvas.addEventListener("pointerdown",e=>{if(state!=="playing"||pointer)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);const [x,y]=point(e);pointer={id:e.pointerId,ox:game.x-x,oy:game.y-y,fire:true};audio.unlock();});
+canvas.addEventListener("pointermove",e=>{if(pointer?.id!==e.pointerId||state!=="playing")return;const [x,y]=point(e);game.x=clamp(x+pointer.ox,48,W-48);game.y=clamp(y+pointer.oy,65,H-45);});
+for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(pointer?.id===e.pointerId)pointer=null;});
+addEventListener("blur",()=>{keys.clear();pointer=null;});document.addEventListener("visibilitychange",()=>{if(document.hidden&&state==="playing")togglePause();});
+let last=performance.now();function loop(now){const dt=Math.min(.04,(now-last)/1000);last=now;if(state==="playing")update(dt);render();requestAnimationFrame(loop);}
+chooseWorld();resize();requestAnimationFrame(loop);
+Promise.all(SVG_DATA.map((src,i)=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error(NAMES[i]+" SVG could not load"));img.src=src;}))).then(images=>{logos=images;for(let i=0;i<logos.length;i++){const img=document.createElement("img");img.src=SVG_DATA[i];img.alt=NAMES[i];el("logoRow").append(img);}reset();state="ready";el("play").disabled=false;showOverlay();}).catch(e=>{el("message").textContent=e.message;el("play").textContent="LOAD ERROR";});
+</script>
+</body>
+</html>
