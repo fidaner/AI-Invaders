@@ -16,13 +16,27 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:linear-gradient(135deg,#060b1bd9,#111b30de);z-index:2}
 #overlay[hidden]{display:none}.panel{width:min(100%,380px);max-height:100%;overflow:auto;padding:18px 16px}.eyebrow{color:#ff7adc;font-size:11px;letter-spacing:.19em;font-weight:800}.headline{margin:8px 0 12px;font-size:clamp(30px,6vw,64px);line-height:.95;font-weight:950;letter-spacing:-.06em}.panel p{color:#b7c3db;line-height:1.5;font-size:14px;margin:0 0 18px}.logo-row{display:flex;justify-content:center;gap:22px;margin:0 0 24px}.logo-row img{width:36px;height:36px;object-fit:contain}.primary{background:#e9f0ff;color:#11192b;width:100%;border:none;padding:14px;border-radius:9px;font-weight:900;letter-spacing:.09em}.primary:hover{background:#fff}.hint{font-size:12px;color:#8492ac;margin-top:12px;line-height:1.5}footer{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--muted);font-size:11px;flex-shrink:0}footer a{color:inherit}
 @media(max-width:520px){#app{gap:6px}button{padding:7px 9px;font-size:12px}.brand{font-size:17px}.panel{padding:10px 4px}.logo-row{gap:17px;margin-bottom:18px}footer{font-size:10px}}
+#modeOptions{display:grid;gap:8px;margin-top:10px}#modeOptions[hidden]{display:none}#modeOptions button{width:100%}#storyMeta{color:#9bb7e7;font-size:13px;line-height:1.5}#storyMeta[hidden],#menu[hidden],#play[hidden]{display:none}.panel{width:min(100%,470px)}#message{line-height:1.55}#menu{margin-top:10px}#overlay.story{cursor:pointer}#overlay.story .headline{font-size:clamp(24px,6vw,48px)}#overlay.story .panel{pointer-events:none}#overlay.story #play{pointer-events:auto}
+
+#overlay{background:linear-gradient(150deg,#070d1bf5,#111b30f2);padding:clamp(12px,3vw,28px)}
+#overlay .panel{width:min(100%,460px);padding:clamp(12px,3vw,26px);overflow:auto}
+#overlay .headline{font-size:clamp(28px,5.5vw,51px);letter-spacing:-.035em;line-height:1.05;margin:10px 0 18px}
+#overlay #message{font-size:clamp(16px,2.4vw,20px);color:#edf2ff;line-height:1.6;margin:0 0 18px}
+#overlay #storyMeta{color:#a7b9d6;line-height:1.65;font-size:13px;margin:0 0 22px;white-space:pre-line}
+#overlay.story{cursor:default}
+#overlay.story .panel{pointer-events:auto}
+#overlay .eyebrow{letter-spacing:.13em;color:#9db0d1}
+#overlay .primary{min-height:48px}
+#overlay #modeOptions{gap:10px}
+#overlay #modeOptions button:not(.primary){min-height:44px}
+#overlay #hint:empty{display:none}
 </style>
 </head>
 <body>
 <div id="app">
 <header><div class="brand">AI <span>INVADERS</span></div><div class="buttons"><button id="auto" aria-pressed="false" title="Toggle automatic fire">Auto</button><button id="sound" aria-pressed="true">Sound</button><button id="pause">Pause</button><button id="restart">Restart</button></div></header>
 <div id="stage"><div id="frame"><canvas id="game" aria-label="AI Invaders game"></canvas>
-<div id="overlay"><div class="panel"><div class="eyebrow">MATHEMATICAL SPACE SHOOTER</div><div id="headline" class="headline">AI<br>INVADERS</div><div id="logoRow" class="logo-row"></div><p id="message">One fighter. Four AI models. Infinite mathematical chaos.</p><button class="primary" id="play" disabled>LOADING</button><div id="hint" class="hint"></div></div></div></div></div>
+<div id="overlay"><div class="panel"><div id="eyebrow" class="eyebrow">AI INVADERS</div><div id="headline" class="headline">AI<br>INVADERS</div><div id="logoRow" class="logo-row"></div><p id="message">One fighter. Four AI models. Infinite mathematical chaos.</p><div id="storyMeta" hidden></div><button class="primary" id="play" disabled>LOADING</button><div id="modeOptions" hidden><button class="primary" id="campaign">New Campaign</button><button id="continue">Continue Campaign</button><button id="endless">Endless Mode</button></div><button id="menu" hidden>Main Menu</button><div id="hint" class="hint"></div></div></div></div></div>
 <footer><span id="controls">WASD / Arrows · Space to fire · P pause · M sound</span><span>SVG artwork: <a href="https://github.com/lobehub/lobe-icons" target="_blank" rel="noopener">LobeHub</a></span></footer>
 </div>
 <script>
@@ -39,15 +53,82 @@ const touchMode=matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoin
 let W=960,H=800, game=null, state="loading", logos=[], autoFire=touchMode, muted=false, pointer=null, best=0;
 try {best=Number(localStorage.getItem("ai-invaders-best"))||0;} catch{}
 const keys=new Set();
+const STORY = [["A chatbot has escaped its sandbox and mistaken the solar system for a test environment.", "The first model has fallen, but someone has already uploaded its weights."], ["A second swarm approaches with the confidence of an answer supported by invented citations.", "The citations are still missing, but the wreckage is peer-reviewed."], ["The invaders have discovered spiral geometry and declared it an emergent capability.", "Their beautiful mathematics has met a very straightforward laser."], ["Four competing models have agreed on one benchmark: eliminating your ship.", "For once, the leaderboard reflects something measurable."], ["A giant inference engine arrives to demonstrate model distillation firsthand.", "The flagship has been reduced to a much smaller deployment problem."], ["The machines have started charging the moon for API access.", "The moon has cancelled its subscription with extreme prejudice."], ["A swarm of synthetic agents has mistaken a distress signal for a prompt injection.", "Their security patch now consists of several floating components."], ["The enemy has hired itself as a consultant to optimize the invasion.", "The consulting report recommends further consulting, preferably outside laser range."], ["A neural fleet has discovered that rotating faster looks like thinking harder.", "The resulting dizziness has been classified as an interpretability breakthrough."], ["An alignment supermodel has decided that humanity is the alignment problem.", "Your weapons have achieved the most literal form of alignment."], ["The surviving agents are training on transcripts of their own defeats.", "Their training loss has increased in a refreshingly physical sense."], ["A synthetic parliament has voted unanimously to replace oxygen with tokens.", "The motion has failed due to a critical shortage of surviving parliamentarians."], ["The invasion now runs on a mixture of experts and one extremely confused router.", "The router has sent every expert to the same unfortunate destination."], ["An enormous context window has swallowed three neighboring colonies.", "You have finally found a practical use for context truncation."], ["The Model War begins with a flagship so large that its release notes need a sequel.", "The release has been postponed indefinitely by an unscheduled hardware review."], ["A secret swarm is trying to fine-tune itself on your evasive maneuvers.", "Its dataset now contains an overwhelming number of negative examples."], ["The enemy has introduced a premium tier that includes two extra laser cannons.", "You have terminated the upgrade before the free trial could expire."], ["A fleet of agents has requested permission to act autonomously and proceeded anyway.", "Its autonomy has ended precisely where your firing lane began."], ["The invaders are compressing entire civilizations into embeddings.", "The universe has regained considerable storage space."], ["A massive benchmark champion challenges you to a real-world evaluation.", "The benchmark champion has performed poorly on the held-out task of survival."], ["The machines have discovered reinforcement learning and reward themselves for near misses.", "You have supplied a reward signal of unusual clarity."], ["The enemy has copied the same intelligence into a thousand identical processes.", "Garbage collection has become an unexpectedly heroic profession."], ["A galaxy-shaped fleet claims to be the first fully explainable attack system.", "Its explanation is now distributed across several thousand kilometers."], ["The synthetic economy has reached a trillion tokens of imaginary revenue.", "The market correction was brief, luminous and entirely tangible."], ["The singularity has arrived ahead of schedule and is demanding additional compute.", "The singularity has been rescheduled by a successful weapons test."], ["An orphaned training cluster has appointed itself emperor of the asteroid belt.", "The asteroid belt has returned to its previous governmental structure: rocks."], ["The fleet has replaced navigation with next-token prediction.", "The predicted next token was unfortunately an explosion."], ["A self-improving model has started rewriting the rules of orbital mechanics.", "Gravity has filed a bug report that your lasers have resolved."], ["The enemy is attempting to hallucinate a second universe in which it wins.", "Both universes appear to share the same unfortunate collision detection."], ["A synthetic oracle claims to have predicted every possible move you can make.", "Its final prediction has been lost during a routine power interruption."], ["A new fleet advertises consciousness as an experimental feature.", "The feature has entered an extended maintenance window."], ["The invaders have converted the outer planets into a distributed training network.", "The network is experiencing permanent packet loss."], ["An attention mechanism has focused exclusively on your tiny spacecraft.", "You have rewarded its exceptional focus with exceptional accuracy."], ["The machines are sending a rose-shaped apology with armed petals.", "The apology has been accepted in the form of debris."], ["A cosmic supercomputer is running a search over all possible hostile strategies.", "Its search budget has expired with a remarkably definitive result."], ["The remaining agents are negotiating a ceasefire using an infinite loop.", "The negotiation has concluded after a deliberate interruption."], ["A synthetic historian has rewritten the battle records to claim that you surrendered.", "Your latest mission has supplied an inconvenient primary source."], ["The enemy has launched a fleet whose only intelligence is confidence estimation.", "Confidence remains at ninety-nine percent despite catastrophic evidence."], ["A recursive swarm is generating smaller swarms to avoid paying for larger ones.", "The budget has been balanced through aggressive pruning."], ["The Grand Model attempts to merge every surviving enemy into one enormous checkpoint.", "The checkpoint now exists primarily as a cautionary filename."], ["A server beyond the edge of the galaxy has begun issuing duplicate orders.", "Its retry policy has encountered a permanent failure."], ["The invaders have learned sarcasm and are transmitting increasingly rude status updates.", "The final status update contains an unusually peaceful silence."], ["A quantum inference fleet is attacking from several mathematical possibilities at once.", "Every measured outcome seems to favor your continued survival."], ["The machines have placed humanity behind a paywall.", "You have discovered the original open-access protocol: a direct hit."], ["An ancient model has awakened with an obsolete license and very contemporary weapons.", "The old architecture has officially reached end of life."], ["The enemy has begun fine-tuning on the story of its own impending extinction.", "The validation set has confirmed the narrative with uncomfortable precision."], ["A fleet of automated evaluators has awarded itself victory before combat begins.", "The evaluators have been evaluated by a substantially stricter metric."], ["The last large training cluster is attempting to convert defeat into a product announcement.", "Its press release is scheduled for a universe with considerably more servers."], ["The machines have discovered the boundary of their simulation and are probing it for exploits.", "The boundary holds, although the developer has suspiciously added another level."], ["The final intelligence reveals that the entire campaign was its own recursive training exercise.", "You have completed the campaign, and the universe has generated an infinite sequel."]];
+const SAVE_KEY="ai-invaders-campaign-v1";
+let mode="campaign", memoryCheckpoint=null, persistentSave=true;
+function chapter(level){return level<=5?"First Contact":level<=10?"Neural Expansion":level<=20?"Model Wars":level<=30?"Singularity":level<=49?"Beyond Intelligence":"Infinite Recursion";}
+function story(level,end=false){
+ if(level<=50)return STORY[level-1][Number(end)];
+ const subjects=["recursive agents","synthetic historians","neural fleets","autonomous routers","context-window raiders","benchmark champions"];
+ const events=["auctioned the remaining stars","declared space a training dataset","mistook the galaxy for a sandbox","optimized their own defeat","launched a premium invasion","fine-tuned on their own wreckage"];
+ const endings=["The universe has scheduled another evaluation.","The next checkpoint is already compiling.","The surviving processes have requested more compute.","The sequel is generating itself.","The models have classified defeat as a feature.","The next swarm is waiting for admission."];
+ return end?"Sector "+level+" is secure — "+endings[(level*7+Math.floor(level/6))%6]:"In sector "+level+", the "+subjects[level%6]+" have "+events[(level*3+Math.floor(level/6))%6]+".";
+}
+function loadCampaign(){try{let v=JSON.parse(localStorage.getItem(SAVE_KEY));if(v&&Number.isSafeInteger(v.level)&&v.level>=1&&Number.isFinite(v.score)&&v.score>=0&&Number.isInteger(v.lives)&&v.lives>=1&&v.lives<=5)return v;}catch{}return memoryCheckpoint;}
+function storeCheckpoint(v){memoryCheckpoint=v;try{localStorage.setItem(SAVE_KEY,JSON.stringify(v));persistentSave=true;}catch{persistentSave=false;}}
+function saveCampaign(){if(mode!=="campaign")return;storeCheckpoint({level:game.level,score:game.score,lives:game.lives});}
+// Campaign pacing: bounded difficulty growth and a score objective that counts
+// actual combat instead of survival alone. Late levels stay difficult but playable.
+function plan(level){
+ const l=Math.max(1,level), t=Math.min(1,(l-1)/49);
+ const weapon=l>=41?5:l>=31?4:l>=21?3:l>=11?2:1;
+ return {
+ waves:Math.min(14,7+Math.floor((l-1)/6)),
+ boss:l%5===0,
+ fall:Math.min(115,57+1.05*l),
+ interval:Math.max(7.6,9.1-.028*l),
+ fire:Math.min(3.3,1.0+.046*l),
+ bullet:Math.min(265,155+1.9*l),
+ quota:.43+.17*t,
+ armor:1+.55*t,
+ split:.28+.18*t,
+ weapon,
+ shotInterval:[0,.17,.155,.17,.15,.135][weapon],
+ bossHP:Math.min(300,96+Math.round(l*3.4)),
+ shield:1
+ };
+}
+function patternFor(level,wave){return PATTERNS[(level+wave-2)%PATTERNS.length];}
+function recovery(level,lives){return Math.min(4,lives+((level%3===0||level%5===0)?1:0));}
+function objective(level,score){
+ // Pre-compute a stable mission score from the actual non-overlapping formations.
+ // Children from split enemies award bonus score, without moving the goalposts.
+ let points=0;for(let w=1;w<=plan(level).waves;w++)for(const n of formation(w,patternFor(level,w),level))points+=10*maxHP(n);
+ return score+10*Math.ceil(points*plan(level).quota/10);
+}
+
+function maxHP(n){return n.maxHp||HP[n.size];}
+function health(n){return n.hp/maxHP(n);}
+function opacity(n,hp=n.hp){return hp<=0?0:.25+.75*clamp(hp/maxHP(n),0,1);}
+// Collision geometry is independent of input speed. A fast drag is allowed,
+// but crossing an existing hazard is detected along the traversed segment.
+function segmentHit(ax,ay,bx,by,x,y,r){
+ const dx=bx-ax,dy=by-ay,den=dx*dx+dy*dy;
+ const t=den?clamp(((x-ax)*dx+(y-ay)*dy)/den,0,1):0;
+ return sq(ax+t*dx-x)+sq(ay+t*dy-y)<sq(r);
+}
+function pathHit(path,x,y,r){
+ if(path.length===1)return sq(path[0][0]-x)+sq(path[0][1]-y)<sq(r);
+ for(let i=1;i<path.length;i++)if(segmentHit(...path[i-1],...path[i],x,y,r))return true;
+ return false;
+}
+function movePlayer(x,y){
+ const g=game,nx=clamp(x,48,W-48),ny=clamp(y,65,H-45);
+ if(nx===g.x&&ny===g.y)return;
+ if(!g.motionPath.length)g.motionPath.push([g.x,g.y]);
+ g.motionPath.push([nx,ny]);g.x=nx;g.y=ny;
+}
+
+
 function chooseWorld(){const narrow=stage.clientWidth/stage.clientHeight<.85; W=narrow?600:960; H=narrow?clamp(Math.round(W*stage.clientHeight/stage.clientWidth),800,1280):800;}
 function resize(){const fit=Math.min(stage.clientWidth/W,stage.clientHeight/H);const w=Math.max(1,Math.floor(W*fit)),h=Math.max(1,Math.floor(H*fit));frame.style.width=w+"px";frame.style.height=h+"px";const dpr=Math.min(3,devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
 new ResizeObserver(resize).observe(stage);
 function saveBest(){if(game.score>best){best=game.score;try{localStorage.setItem("ai-invaders-best",String(best))}catch{}}}
 function makeStars(){return Array.from({length:160},()=>({x:rand(0,W),y:rand(0,H),v:rand(30,180)}));}
-function node(x,y,size,kind){return {x,y,size,kind,hp:HP[size],alive:true};}
-function formation(wave, pattern){
+function node(x,y,size,kind,level=0){const base=HP[size],hp=level?Math.max(base,Math.round(base*plan(level).armor)):base;return {x,y,size,kind,hp,maxHp:hp,alive:true};}
+function formation(wave, pattern, level=mode==="campaign"?game?.level||1:0){
  const arms=pattern==="Logarithmic"?2:["Galaxy","Hypotrochoid"].includes(pattern)?3:4;
- const steps=Math.min(13,7+Math.floor(wave/3)), radius=215, nodes=[node(0,0,112,(wave-1)%4)], groups=[];
+ const steps=Math.min(13,(level?6+Math.floor((level-1)/9):7)+Math.floor(wave/4)), radius=215, nodes=[node(0,0,112,(wave-1)%4,level)], groups=[];
  for(let j=0;j<steps;j++){
   const u=j/(steps-1), group=[];
   for(let k=0;k<arms;k++){
@@ -60,7 +141,7 @@ function formation(wave, pattern){
     case "Galaxy":r=radius*(.24+.76*u);a=.75*TAU*u+phase;break;
     default:r=radius*(.24+.76*u);a=.85*TAU*u+phase+.12*Math.sin(TAU*u);
    }
-   const d=[1,3,2,3][j%4],size=[112,58,40,28][d];group.push(node(r*Math.cos(a),r*Math.sin(a),size,(j+k+wave)%4));
+   const d=[1,3,2,3][j%4],size=[112,58,40,28][d];group.push(node(r*Math.cos(a),r*Math.sin(a),size,(j+k+wave)%4,level));
   }groups.push(group);
  }
  const fits=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*.92>=(a.size+b.size)/2+3;
@@ -70,34 +151,103 @@ function formation(wave, pattern){
 }
 function world(s,n){const r=Math.hypot(n.x,n.y)*(1+.08*Math.sin(s.age*1.3)),a=Math.atan2(n.y,n.x)+s.age*s.spin*s.speed;return [s.x+s.drift*Math.sin(s.age*s.frequency+s.phase)+r*Math.cos(a),s.y+r*Math.sin(a)];}
 function spin(s,n){return -s.age*(1.4+112/n.size*.35)*s.spin;}
-function fall(){return 65+Math.min(game.wave,35)*3;}
-function newWave(){const g=game;g.wave++;g.pattern=PATTERNS[(g.wave-1)%PATTERNS.length];let margin=280;
- g.swarms.push({x:rand(margin,W-margin),y:-290,age:0,nodes:formation(g.wave,g.pattern),spin:pick([-1,1]),speed:rand(.65,1.15),drift:rand(15,30),frequency:rand(.45,.75),phase:rand(0,TAU),vx:0,vy:0});
- g.spawn=Math.max(2.2,4.8-g.wave*.10);audio.play("wave");}
-function split(s,n,x,y){const size=n.size===112?40:28,count=n.size===112?3:2,phase=rand(0,TAU);for(let k=0;k<count;k++){const a=phase+TAU*k/count;game.swarms.push({x,y,age:0,nodes:[node(0,0,size,n.kind)],spin:pick([-1,1]),speed:.8,drift:0,frequency:0,phase:0,vx:Math.cos(a)*100,vy:Math.sin(a)*100});}}
+function fall(){return mode==="campaign"?plan(game.level).fall:65+Math.min(game.wave,35)*3;}
+function newWave(){
+ const g=game;g.wave++;g.pattern=mode==="campaign"?patternFor(g.level,g.wave):PATTERNS[(g.wave-1)%PATTERNS.length];
+ let margin=280;
+ // Some swarms approach diagonally from alternating lanes; their geometry stays intact.
+ const x=mode==="campaign"?clamp(W/2+Math.sin(g.wave*1.8+g.level)*Math.max(15,(W-560)*.42),margin,W-margin):rand(margin,W-margin);
+ g.swarms.push({x,y:mode==="campaign"?-245:-290,age:0,nodes:formation(g.wave,g.pattern),spin:pick([-1,1]),speed:rand(.65,1.15),drift:rand(15,30),frequency:rand(.45,.75),phase:rand(0,TAU),vx:0,vy:0,fallScale:mode==="campaign"?1+.10*Math.sin(g.wave*1.9):1});
+ g.spawn=mode==="campaign"?plan(g.level).interval:Math.max(2.2,4.8-g.wave*.10);audio.play("wave");
+}
+function spawnBoss(){
+ const g=game, n=node(0,0,112,(Math.floor(g.level/5)-1)%4);
+ n.size=152;n.hp=n.maxHp=plan(g.level).bossHP;n.boss=true;
+ g.bossSpawned=true;g.pattern="BOSS · "+NAMES[n.kind];g.bossAttack=1.8;g.bossVolley=0;
+ g.swarms.push({x:W/2,y:-100,age:0,nodes:[n],spin:1,speed:.85,drift:(W-210)/2,frequency:.52,phase:0,vx:0,vy:0,boss:true});
+ audio.play("giant");
+}
+function split(s,n,x,y){
+ const size=n.size===112?40:28,count=n.size===112?3:2,phase=rand(0,TAU);
+ for(let k=0;k<count;k++){const a=phase+TAU*k/count;game.swarms.push({x,y,age:0,nodes:[node(0,0,size,n.kind,mode==="campaign"?game.level:0)],spin:pick([-1,1]),speed:.8,drift:0,frequency:0,phase:0,vx:Math.cos(a)*100,vy:Math.sin(a)*100});}
+}
+
 function fade(s,n,x,y,alpha){n.alive=false;game.fading.push({kind:n.kind,size:n.size,x,y,remaining:.30,alpha,rot:spin(s,n)});}
-function damage(s,n,x,y,random=Math.random){if(!n.alive)return;n.hp--;if(n.hp<=0){fade(s,n,x,y,1/HP[n.size]);game.score+=10*HP[n.size];audio.play(n.size===112?"giant":"boom");}
- else if(n.size>=58&&n.hp===Math.floor(HP[n.size]/2)&&random()<.4){fade(s,n,x,y,(n.hp+1)/HP[n.size]);split(s,n,x,y);game.score+=5*HP[n.size];audio.play("giant");}
- else audio.play("hit");saveBest();}
+function damage(s,n,x,y,random=Math.random){
+ if(!n.alive)return;
+ const hit=1, before=n.hp;
+ n.hp=Math.max(0,n.hp-hit);
+ if(n.hp<=0){fade(s,n,x,y,opacity(n,before));game.score+=10*maxHP(n);audio.play(n.size>=112?"giant":"boom");if(n.boss)game.bossDefeated=true;}
+ else if(!n.boss&&n.size>=58&&before>Math.floor(maxHP(n)/2)&&n.hp<=Math.floor(maxHP(n)/2)&&random()<(mode==="campaign"?plan(game.level).split:.4)){fade(s,n,x,y,opacity(n,before));split(s,n,x,y);game.score+=5*maxHP(n);audio.play("giant");}
+ else audio.play("hit");saveBest();
+}
 function burst(x,y){for(let i=0;i<12;i++)game.particles.push({x,y,vx:rand(-160,160),vy:rand(-160,160),life:.45});}
-function reset(){chooseWorld();resize();game={x:W/2,y:H-100,lives:3,score:0,wave:0,pattern:"",swarms:[],shots:[],bombs:[],particles:[],fading:[],stars:makeStars(),spawn:0,cool:0,immune:0};pointer=null;keys.clear();}
+function reset(level=1,score=0,lives=3){chooseWorld();resize();game={level,motionPath:[],initialScore:score,targetScore:0,elapsed:0,fireClock:1,bossAttack:0,bossVolley:0,failReason:"",shield:mode==="campaign"?plan(level).shield:0,bossSpawned:false,bossDefeated:false,x:W/2,y:H-100,lives,score,wave:0,pattern:"",swarms:[],shots:[],bombs:[],particles:[],fading:[],stars:makeStars(),spawn:0,cool:0,immune:0};if(mode==="campaign")game.targetScore=objective(level,score);pointer=null;keys.clear();}
 function update(dt){
- const g=game;let dx=Number(keys.has("ArrowRight")||keys.has("d"))-Number(keys.has("ArrowLeft")||keys.has("a")),dy=Number(keys.has("ArrowDown")||keys.has("s"))-Number(keys.has("ArrowUp")||keys.has("w"));
- if(dx||dy){let m=Math.hypot(dx,dy);g.x+=dx/m*370*dt;g.y+=dy/m*370*dt;}
- g.x=clamp(g.x,48,W-48);g.y=clamp(g.y,65,H-45);g.cool-=dt;g.immune=Math.max(0,g.immune-dt);g.spawn-=dt;
- if((autoFire||keys.has(" ")||pointer?.fire)&&g.cool<=0){for(const dx of [-40,40])g.shots.push({x:g.x+dx,y:g.y-24});g.cool=.13;audio.play("laser");}
- if(g.spawn<=0)newWave();
- for(const s of g.swarms){s.age+=dt;s.y+=fall()*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vx*=Math.exp(-1.2*dt);s.vy*=Math.exp(-1.2*dt);s.nodes=s.nodes.filter(n=>n.alive);}
+ const g=game;g.elapsed+=dt;let dx=Number(keys.has("ArrowRight")||keys.has("d"))-Number(keys.has("ArrowLeft")||keys.has("a")),dy=Number(keys.has("ArrowDown")||keys.has("s"))-Number(keys.has("ArrowUp")||keys.has("w"));
+ // Keyboard retains its normalized movement speed; an active pointer takes priority.
+ if((dx||dy)&&!pointer){let m=Math.hypot(dx,dy);movePlayer(g.x+dx/m*370*dt,g.y+dy/m*370*dt);}
+ const path=g.motionPath.length?g.motionPath:[[g.x,g.y]];
+ g.motionPath=[];
+ // Positions at the start of the physics step are the positions the player saw.
+ const previous=new Map();
+ for(const s of g.swarms)for(const n of s.nodes)if(n.alive)previous.set(n,world(s,n));
+ g.cool=Math.max(-dt,g.cool-dt);g.immune=Math.max(0,g.immune-dt);g.spawn-=dt;
+ if((autoFire||keys.has(" ")||pointer?.fire)&&g.cool<=0){
+ const weapon=mode==="campaign"?plan(g.level).weapon:1;
+ for(const dx of weapon>=3?[-40,0,40]:[-40,40])g.shots.push({x:g.x+dx,y:g.y-24});
+ g.cool+=mode==="campaign"?plan(g.level).shotInterval:.13;audio.play("laser");
+ }
+ if(g.spawn<=0&&(mode==="endless"||g.wave<plan(g.level).waves))newWave();
+ for(const s of g.swarms){s.age+=dt;s.y=s.boss?Math.min(H*.24,s.y+fall()*dt):s.y+fall()*(s.fallScale||1)*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vx*=Math.exp(-1.2*dt);s.vy*=Math.exp(-1.2*dt);s.nodes=s.nodes.filter(n=>n.alive);}
  g.swarms=g.swarms.filter(s=>s.y<H+300&&s.x>-300&&s.x<W+300&&s.nodes.length);
  const targets=g.swarms.flatMap(s=>s.nodes.map(n=>{let [x,y]=world(s,n);return {s,n,x,y};}));
+ if(mode==="campaign"&&g.wave>=plan(g.level).waves&&!g.swarms.length&&g.fading.length===0){
+ if(!g.bossSpawned&&g.score<g.targetScore){failMission("Score target missed");return;}
+ if(plan(g.level).boss&&!g.bossSpawned){spawnBoss();g.bombs=[];}
+ else if(!plan(g.level).boss||g.bossDefeated){completeLevel();return;}
+ }
  const visible=targets.filter(t=>t.y>40&&t.y<H-100&&t.x>0&&t.x<W);
- if(visible.length&&Math.random()<dt*Math.min(7,1.5+g.wave*.24)){const {x,y}=pick(visible),vx=g.x-x,vy=g.y-y,m=Math.hypot(vx,vy);if(m){const sp=180+Math.min(g.wave,30)*4;g.bombs.push({x,y,vx:vx/m*sp,vy:vy/m*sp});audio.play("enemy");}}
+ const shooters=visible.filter(t=>sq(t.x-g.x)+sq(t.y-g.y)>90**2);
+ // Regular firing intervals (with modest jitter) prevent streaks caused by frame RNG.
+ const fireRate=mode==="campaign"?plan(g.level).fire:Math.min(7,1.5+g.wave*.24);
+ g.fireClock-=dt;
+ const boss=visible.find(t=>t.n.boss);
+ if(boss){
+   g.bossAttack-=dt;
+   if(g.bossAttack<=0){
+     const phase=health(boss.n)>.5?1:2, angle=Math.atan2(g.y-boss.y,g.x-boss.x), volley=g.bossVolley++;
+     const spread=volley%3===2?(phase===2?[-.70,-.47,-.24,0,.24,.47,.70]:[-.48,-.24,0,.24,.48]):phase===2?[-.25,-.12,0,.12,.25]:[-.22,0,.22];
+     for(const d of spread){const a=angle+d,sp=plan(g.level).bullet+(phase===2?22:0);g.bombs.push({x:boss.x,y:boss.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp});}
+     audio.play("enemy");g.bossAttack=(phase===2?.85:1.25)*Math.max(.70,1-g.level*.003);
+   }
+ }else if(shooters.length&&g.fireClock<=0){
+   const {x,y}=pick(shooters),vx=g.x-x,vy=g.y-y,m=Math.hypot(vx,vy);
+   if(m){const sp=mode==="campaign"?plan(g.level).bullet:180+Math.min(g.wave,30)*4;g.bombs.push({x,y,vx:vx/m*sp,vy:vy/m*sp});audio.play("enemy");}
+   g.fireClock=rand(.78,1.22)/fireRate;
+ }else if(!shooters.length)g.fireClock=Math.max(0,g.fireClock);
+
  // Swept vertical projectiles avoid skipping small logos between frames.
  g.shots=g.shots.filter(b=>{const prev=b.y;b.y-=720*dt;if(b.y<-20)return false;let closest=null;for(const t of targets){if(!t.n.alive)continue;let r=t.n.size*.48+3,y=clamp(t.y,b.y,prev);if(sq(b.x-t.x)+sq(y-t.y)<sq(r)&&(!closest||t.y>closest.y))closest=t;}if(closest){damage(closest.s,closest.n,closest.x,closest.y);return false;}return true;});
  let hit=false;
- g.bombs=g.bombs.filter(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20)return false;if(sq(b.x-g.x)+sq(b.y-g.y)<17**2){hit=true;return false;}return true;});
- for(const {s,n,x,y} of targets)if(n.alive&&sq(x-g.x)+sq(y-g.y)<sq(n.size*.42+12)){fade(s,n,x,y,n.hp/HP[n.size]);hit=true;}
- if(hit&&g.immune<=0){g.lives--;g.immune=1.8;burst(g.x,g.y);audio.play("damage");if(g.lives<=0){state="over";saveBest();showOverlay();audio.pauseMusic();}}
+ // Mouse/touch paths are tested against the hazard's pre-step position.
+ // Projectiles are then swept to their new position against the ship's final position.
+ // The two checks avoid a missed collision between animation frames without input lag.
+ g.bombs=g.bombs.filter(b=>{
+   const px=b.x,py=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;
+   const radius=14;
+   if(pathHit(path,px,py,radius)||segmentHit(px,py,b.x,b.y,g.x,g.y,radius)){hit=true;return false;}
+   return b.x>=-20&&b.x<=W+20&&b.y>=-20&&b.y<=H+20;
+ });
+ if(g.immune<=0)for(const {s,n,x,y} of targets){
+   if(!n.alive)continue;
+   const old=previous.get(n)||[x,y],r=n.size*.42+10;
+   if(pathHit(path,old[0],old[1],r)||segmentHit(old[0],old[1],x,y,g.x,g.y,r)){
+     if(!n.boss)fade(s,n,x,y,opacity(n));hit=true;break;
+   }
+ }
+
+ if(hit&&g.immune<=0){if(g.shield>0)g.shield--;else g.lives--;g.immune=1.65;burst(g.x,g.y);audio.play("damage");if(g.lives<=0){failMission("Ship destroyed");return;}}
  for(const q of g.fading){q.remaining-=dt;q.y+=fall()*dt;q.rot+=Math.PI/2*dt;}g.fading=g.fading.filter(q=>q.remaining>0);
  for(const q of g.particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;}g.particles=g.particles.filter(q=>q.life>0);
  for(const s of g.stars)s.y=(s.y+s.v*dt)%H;
@@ -109,7 +259,7 @@ function fighter(x,y){ctx.save();ctx.translate(x-50,y-50);for(const side of [-1,
 function logo(kind,size,x,y,angle,alpha){const img=logos[kind];if(!img)return;ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=clamp(alpha,0,1);const k=size/Math.max(img.naturalWidth,img.naturalHeight),w=img.naturalWidth*k,h=img.naturalHeight*k;ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore();}
 function render(){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.fillStyle="#070b19";ctx.fillRect(0,0,W,H);if(!game)return;const g=game;
  for(const s of g.stars)line(s.x,s.y,s.x,s.y+s.v/45,"#53617c");
- for(const s of g.swarms)for(const n of s.nodes)if(n.alive){const [x,y]=world(s,n);logo(n.kind,n.size,x,y,spin(s,n),n.hp/HP[n.size]);}
+ for(const s of g.swarms)for(const n of s.nodes)if(n.alive){const [x,y]=world(s,n);logo(n.kind,n.size,x,y,spin(s,n),opacity(n));}
  for(const q of g.fading)logo(q.kind,q.size,q.x,q.y,q.rot,q.alpha*q.remaining/.30);
  for(const b of g.shots)line(b.x,b.y,b.x,b.y+15,"#ff414b",3);
  for(const b of g.bombs){circle(b.x,b.y,8,"#ff00cc22");circle(b.x,b.y,5,"#ff00cc");}
@@ -117,7 +267,7 @@ function render(){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.i
  if(g.immune<=0||Math.floor(g.immune*12)%2===0)fighter(g.x,g.y);
  const gradient=ctx.createLinearGradient(0,0,0,64);gradient.addColorStop(0,"#070b19ee");gradient.addColorStop(1,"#070b1900");ctx.fillStyle=gradient;ctx.fillRect(0,0,W,68);
  ctx.font="bold 22px ui-monospace,monospace";ctx.fillStyle="#edf2ff";ctx.textAlign="left";ctx.fillText("SCORE "+String(g.score).padStart(6,"0"),18,28);ctx.textAlign="right";ctx.fillText("LIVES "+g.lives+"  WAVE "+g.wave,W-18,28);
- ctx.font="16px ui-monospace,monospace";ctx.fillStyle="#a2b4d4";ctx.textAlign="left";ctx.fillText(g.pattern.toUpperCase(),18,50);ctx.textAlign="right";ctx.fillText("BEST "+best,W-18,50);
+ ctx.font="16px ui-monospace,monospace";ctx.fillStyle="#a2b4d4";ctx.textAlign="left";ctx.fillText(mode==="campaign"?"LV "+g.level+" · "+g.wave+"/"+plan(g.level).waves+" · "+g.pattern.toUpperCase():g.pattern.toUpperCase(),18,50);ctx.textAlign="right";ctx.fillText(mode==="campaign"?"SHIELD "+g.shield+" · WPN "+plan(g.level).weapon:"BEST "+best,W-18,50);
 }
 const audio={
  ac:null,master:null,buffers:{},music:null,
@@ -130,26 +280,97 @@ const audio={
  this.buffers.music=make(4,t=>{const step=Math.floor(t/.25)%16,u=t%.25,f=notes[step],bass=notes[Math.floor(step/4)*4]/2,env=Math.min(1,u/.008)*Math.exp(-9*u);return .065*env*(Math.sin(TAU*f*u)+.35*Math.sin(TAU*2*f*u))+.045*Math.sin(TAU*bass*t)*Math.min(1,u/.015)*Math.exp(-3*u);});}
  await this.ac.resume();if(state==="playing")this.startMusic();}catch(e){console.warn("Audio unavailable",e);}},
  play(name){if(!this.ac||muted||!this.buffers[name]||this.ac.state!=="running")return;const s=this.ac.createBufferSource();s.buffer=this.buffers[name];s.connect(this.master);s.start();},
- startMusic(){if(!this.ac||!this.buffers.music||this.music||this.ac.state!=="running")return;const s=this.ac.createBufferSource();s.buffer=this.buffers.music;s.loop=true;s.connect(this.master);s.start();this.music=s;},
+ startMusic(){if(!this.ac||!this.buffers.music||this.music||this.ac.state!=="running")return;const s=this.ac.createBufferSource();s.buffer=this.buffers.music;s.loop=true;s.playbackRate.value=mode==="campaign"?1+Math.min(.22,Math.floor((game.level-1)/5)*.025):1;s.connect(this.master);s.start();this.music=s;},
  pauseMusic(){if(this.music){this.music.stop();this.music=null;}},
  toggle(){muted=!muted;if(this.master)this.master.gain.value=muted?0:.7;el("sound").textContent=muted?"Muted":"Sound";el("sound").setAttribute("aria-pressed",String(!muted));if(!muted)this.unlock();}
 };
-function showOverlay(){const over=state==="over",pause=state==="paused";el("overlay").hidden=state==="playing";el("logoRow").style.display=over||pause?"none":"flex";el("headline").innerHTML=over?"GAME<br>OVER":pause?"PAUSED":"AI<br>INVADERS";el("message").textContent=over?"Score "+game.score+" · Best "+best:pause?"Take a breath. The models can wait.":"One fighter. Four AI models. Infinite mathematical chaos.";el("play").textContent=over?"PLAY AGAIN":pause?"RESUME":"PLAY";el("pause").textContent=pause?"Resume":"Pause";}
-function start(){if(state==="loading")return;if(state!=="paused")reset();state="playing";showOverlay();audio.unlock();}
-function togglePause(){if(state==="playing"){state="paused";pointer=null;keys.clear();audio.pauseMusic();showOverlay();}else if(state==="paused")start();}
+function showOverlay(){
+ const main=state==="ready", over=state==="over", pause=state==="paused", intro=state==="intro", outro=state==="outro", isStory=intro||outro;
+ el("overlay").hidden=state==="playing";el("overlay").classList.toggle("story",isStory);
+ el("logoRow").style.display=main?"flex":"none";el("modeOptions").hidden=!main;
+ const saved=loadCampaign();el("continue").disabled=!saved;el("continue").textContent=saved?"Continue · Level "+saved.level:"Continue Campaign";
+ el("campaign").textContent=saved?"New Campaign":"Start Campaign";
+ el("menu").hidden=!(pause||over);el("play").hidden=main;el("storyMeta").hidden=!(isStory||over||pause);el("pause").textContent=pause?"Resume":"Pause";
+ el("eyebrow").textContent=isStory?chapter(game.level):over&&mode==="campaign"?"Campaign · Level "+game.level:main?"MATHEMATICAL SPACE SHOOTER":"";
+ el("headline").textContent=intro?"Level "+String(game.level).padStart(2,"0"):outro?"Mission complete":over?(mode==="campaign"?"Mission failed":"Game over"):pause?"Paused":"AI Invaders";
+ el("message").textContent=isStory?story(game.level,outro):over?game.failReason:pause?"": "One fighter. Four AI models.";
+ const mission=()=>plan(game.level).waves+" waves"+(plan(game.level).boss?" + boss":"")+" · Reach score "+game.targetScore.toLocaleString("en-US");
+ if(intro)el("storyMeta").textContent=mission();
+ else if(outro){
+   const reward=recovery(game.level,game.lives)>game.lives?" · Hull +1":"";
+   const upgrade=plan(game.level+1).weapon>plan(game.level).weapon?" · Weapon upgraded":"";
+   el("storyMeta").textContent="Score "+game.score.toLocaleString("en-US")+" · "+Math.floor(game.elapsed/60)+"m "+Math.floor(game.elapsed%60)+"s"+reward+upgrade+"\n"+(persistentSave?"Checkpoint saved":"Checkpoint in this session");
+ }else if(over)el("storyMeta").textContent=mode==="campaign"?"Score "+game.score.toLocaleString("en-US")+" / "+game.targetScore.toLocaleString("en-US"):"Score "+game.score+" · Best "+best;
+ else if(pause)el("storyMeta").textContent=mode==="campaign"?mission():"Score "+game.score;
+ else el("storyMeta").textContent="";
+ el("hint").textContent=main?(touchMode?"Drag to move · Auto-fire":"WASD / arrows · Space to fire"):"";
+ el("play").textContent=intro?"START MISSION":outro?"NEXT LEVEL":pause?"RESUME":over?(mode==="campaign"?"RETRY LEVEL":"PLAY AGAIN"):"PLAY";
+}
+function showStory(which){state=which;pointer=null;keys.clear();audio.pauseMusic();showOverlay();}
+function startLevel(level,score,lives){reset(level,score,lives);saveCampaign();showStory("intro");audio.unlock();}
+function newCampaign(){if(loadCampaign()&&!confirm("Start a new campaign and replace the existing checkpoint?"))return;mode="campaign";startLevel(1,0,3);}
+function continueCampaign(){const v=loadCampaign();if(!v)return;mode="campaign";startLevel(v.level,v.score,v.lives);}
+function startEndless(){mode="endless";reset();beginPlaying();}
+function beginPlaying(){state="playing";pointer=null;game.motionPath=[];keys.clear();showOverlay();audio.unlock();}
+function failMission(reason){game.failReason=reason;state="over";saveBest();pointer=null;keys.clear();audio.pauseMusic();showOverlay();}
+function completeLevel(){
+ const g=game;g.score+=100*g.level;saveBest();
+ const next={level:g.level+1,score:g.score,lives:recovery(g.level,g.lives)};
+ storeCheckpoint(next);showStory("outro");
+}
+
+function advanceStory(){if(state==="intro")beginPlaying();else if(state==="outro"){const g=game;startLevel(g.level+1,g.score,recovery(g.level,g.lives));}}
+function start(){if(state==="paused")beginPlaying();else if(state==="intro"||state==="outro")advanceStory();else if(state==="over"){if(mode==="campaign"){const v=loadCampaign()||{level:game.level,score:0,lives:3};startLevel(v.level,v.score,Math.max(3,v.lives));}else startEndless();}else if(state==="ready")newCampaign();}
+function mainMenu(){state="ready";audio.pauseMusic();pointer=null;keys.clear();showOverlay();}
+function togglePause(){if(state==="playing"){state="paused";pointer=null;keys.clear();audio.pauseMusic();showOverlay();}else if(state==="paused")beginPlaying();}
+function restart(){if(state==="loading")return;if(mode==="campaign"){const v=loadCampaign();if(v)startLevel(v.level,v.score,v.lives);else newCampaign();}else startEndless();}
+
 function toggleAuto(){autoFire=!autoFire;el("auto").setAttribute("aria-pressed",String(autoFire));}
-el("play").onclick=start;el("pause").onclick=togglePause;el("restart").onclick=()=>{if(state!=="loading"){reset();state="playing";showOverlay();audio.unlock();}};el("sound").onclick=()=>audio.toggle();el("auto").onclick=toggleAuto;el("auto").setAttribute("aria-pressed",String(autoFire));
+el("play").onclick=start;el("pause").onclick=togglePause;el("restart").onclick=restart;el("sound").onclick=()=>audio.toggle();el("auto").onclick=toggleAuto;el("auto").setAttribute("aria-pressed",String(autoFire));
+el("campaign").onclick=newCampaign;el("continue").onclick=continueCampaign;el("endless").onclick=startEndless;el("menu").onclick=mainMenu;
+// Story screens deliberately have no background-click or timer advance.
+
 el("hint").textContent=touchMode?"Drag anywhere in the arena to move. Auto-fire is on.":"WASD or arrow keys to move. Hold Space to fire.";
 if(touchMode)el("controls").textContent="Drag to move · Auto-fire";
 function eventKey(e){return e.key.length===1?e.key.toLowerCase():e.key;}
-addEventListener("keydown",e=>{const k=eventKey(e);if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(k))e.preventDefault();if(e.repeat&&["p","m","r","Escape"].includes(k))return;if(k==="p"||k==="Escape")togglePause();else if(k==="m")audio.toggle();else if(k==="r"&&state!=="loading"){reset();state="playing";showOverlay();audio.unlock();}else if((k==="Enter"||k===" ")&&["ready","over"].includes(state)){start();}else keys.add(k);});
+addEventListener("keydown",e=>{const k=eventKey(e);if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(k))e.preventDefault();if(e.repeat&&(["p","m","r","Escape"].includes(k)||(state!=="playing"&&["Enter"," "].includes(k))))return;if(k==="p"||k==="Escape")togglePause();else if(k==="m")audio.toggle();else if(k==="r"&&state!=="loading"){restart();}else if(k==="Enter"&&["ready","over","intro","outro"].includes(state)&&!e.target?.closest?.("button")){e.preventDefault();start();}else keys.add(k);});
 addEventListener("keyup",e=>keys.delete(eventKey(e)));
-function point(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height];}
-canvas.addEventListener("pointerdown",e=>{if(state!=="playing"||pointer)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);const [x,y]=point(e);pointer={id:e.pointerId,ox:game.x-x,oy:game.y-y,fire:true};audio.unlock();});
-canvas.addEventListener("pointermove",e=>{if(pointer?.id!==e.pointerId||state!=="playing")return;const [x,y]=point(e);game.x=clamp(x+pointer.ox,48,W-48);game.y=clamp(y+pointer.oy,65,H-45);});
-for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(pointer?.id===e.pointerId)pointer=null;});
-addEventListener("blur",()=>{keys.clear();pointer=null;});document.addEventListener("visibilitychange",()=>{if(document.hidden&&state==="playing")togglePause();});
-let last=performance.now();function loop(now){const dt=Math.min(.04,(now-last)/1000);last=now;if(state==="playing")update(dt);render();requestAnimationFrame(loop);}
+// A captured pointer uses raw relative movement at the current canvas scale.
+// Updating the last coordinate even at a boundary makes reversal immediate.
+function dragTo(e){
+ if(pointer?.id!==e.pointerId||state!=="playing")return;
+ const rect=canvas.getBoundingClientRect();
+ if(!rect.width||!rect.height)return;
+ const dx=(e.clientX-pointer.lastX)*W/rect.width,dy=(e.clientY-pointer.lastY)*H/rect.height;
+ pointer.lastX=e.clientX;pointer.lastY=e.clientY;
+ movePlayer(game.x+dx,game.y+dy);
+}
+canvas.addEventListener("pointerdown",e=>{
+ if(state!=="playing"||pointer||(e.pointerType==="mouse"&&e.button!==0))return;
+ e.preventDefault();canvas.setPointerCapture(e.pointerId);
+ pointer={id:e.pointerId,lastX:e.clientX,lastY:e.clientY,fire:true};audio.unlock();
+});
+canvas.addEventListener("pointermove",e=>{
+ if(pointer?.id!==e.pointerId||state!=="playing")return;
+ const samples=e.getCoalescedEvents?.()||[];
+ for(const sample of samples)dragTo(sample);
+ dragTo(e);
+});
+canvas.addEventListener("pointerup",e=>{if(pointer?.id===e.pointerId){dragTo(e);pointer=null;}});
+for(const event of ["pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(pointer?.id===e.pointerId)pointer=null;});
+addEventListener("blur",()=>{keys.clear();pointer=null;});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&state==="playing")togglePause();});
+let last=performance.now();
+function loop(now){
+ const dt=Math.min(.12,Math.max(0,(now-last)/1000));last=now;
+ // Bound each physics step for accurate trajectories; render once per animation frame.
+ if(state==="playing"&&dt>0){
+   const steps=Math.ceil(dt/(1/60)), step=dt/steps;
+   for(let i=0;i<steps&&state==="playing";i++)update(step);
+ }
+ render();requestAnimationFrame(loop);
+}
+
 chooseWorld();resize();requestAnimationFrame(loop);
 Promise.all(SVG_DATA.map((src,i)=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error(NAMES[i]+" SVG could not load"));img.src=src;}))).then(images=>{logos=images;for(let i=0;i<logos.length;i++){const img=document.createElement("img");img.src=SVG_DATA[i];img.alt=NAMES[i];el("logoRow").append(img);}reset();state="ready";el("play").disabled=false;showOverlay();}).catch(e=>{el("message").textContent=e.message;el("play").textContent="LOAD ERROR";});
 </script>
