@@ -30,14 +30,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #overlay #modeOptions{gap:10px}
 #overlay #modeOptions button:not(.primary){min-height:44px}
 #overlay #hint:empty{display:none}
+#creditsPanel a{color:#b8d9ff}#creditsPanel p{margin:12px 0;font-size:16px}#creditsPanel[hidden],#finaleControls[hidden]{display:none}
+#finaleControls{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:3;text-align:center;display:grid;gap:12px;max-width:90%;width:max-content;color:#dce8ff;letter-spacing:.12em;font-size:12px;background:#070b19b8;padding:14px 18px;border-radius:12px}#finaleControls button{letter-spacing:normal}
 </style>
 </head>
 <body>
 <div id="app">
-<header><div class="brand">AI <span>INVADERS</span></div><div class="buttons"><button id="auto" aria-pressed="false" title="Toggle automatic fire">Auto</button><button id="sound" aria-pressed="true">Sound</button><button id="pause">Pause</button><button id="restart">Restart</button></div></header>
+<header><div class="brand">AI <span>INVADERS</span></div><div class="buttons"><button id="auto" aria-pressed="false" title="Toggle automatic fire">Auto</button><button id="lock" aria-pressed="false" title="L · Move with mouse without holding a button">Lock</button><button id="sound" aria-pressed="true">Sound</button><button id="pause">Pause</button><button id="restart">Restart</button></div></header>
 <div id="stage"><div id="frame"><canvas id="game" aria-label="AI Invaders game"></canvas>
-<div id="overlay"><div class="panel"><div id="eyebrow" class="eyebrow">AI INVADERS</div><div id="headline" class="headline">AI<br>INVADERS</div><div id="logoRow" class="logo-row"></div><p id="message">One fighter. Four AI models. Infinite mathematical chaos.</p><div id="storyMeta" hidden></div><button class="primary" id="play" disabled>LOADING</button><div id="modeOptions" hidden><button class="primary" id="campaign">New Campaign</button><button id="continue">Continue Campaign</button><button id="endless">Endless Mode</button></div><button id="menu" hidden>Main Menu</button><div id="hint" class="hint"></div></div></div></div></div>
-<footer><span id="controls">WASD / Arrows · Space to fire · P pause · M sound</span><span>SVG artwork: <a href="https://github.com/lobehub/lobe-icons" target="_blank" rel="noopener">LobeHub</a></span></footer>
+<div id="overlay"><div class="panel"><div id="eyebrow" class="eyebrow">AI INVADERS</div><div id="headline" class="headline">AI<br>INVADERS</div><div id="logoRow" class="logo-row"></div><p id="message">One fighter. Four AI models. Infinite mathematical chaos.</p><div id="storyMeta" hidden></div><button class="primary" id="play" disabled>LOADING</button><div id="modeOptions" hidden><button class="primary" id="campaign">New Campaign</button><button id="continue">Continue Campaign</button><button id="endless">Endless Mode</button><button id="credits">Credits</button></div><button id="menu" hidden>Main Menu</button><div id="hint" class="hint"></div><div id="creditsPanel" hidden><p>Game developer: Işık Barış Fidaner</p><p>AI tool used: ChatGPT 6.2 Sol</p><p><a href="https://zizekanalysis.com/2026/12/27/ai-invaders/" target="_blank" rel="noopener">Webpage on zizekanalysis.com</a></p><p><a href="https://github.com/fidaner/AI-Invaders" target="_blank" rel="noopener">Source code on github.com</a></p><button id="creditsBack">Back</button></div></div></div></div><div id="finaleControls" hidden><div>THE WORLD REMEMBERS</div><button id="finaleNext" class="primary">Continue beyond Level 50</button></div></div><footer><span id="controls">WASD / Arrows · Space fire · L lock · P pause · M sound</span><span>SVG artwork: <a href="https://github.com/lobehub/lobe-icons" target="_blank" rel="noopener">LobeHub</a></span></footer>
 </div>
 <script>
 "use strict";
@@ -53,6 +54,22 @@ const touchMode=matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoin
 let W=960,H=800, game=null, state="loading", logos=[], autoFire=touchMode, muted=false, pointer=null, best=0;
 try {best=Number(localStorage.getItem("ai-invaders-best"))||0;} catch{}
 const keys=new Set();
+let mouseLock=false,hover=null,lastMouse=null,finaleAge=0;
+const MEMORY_GROUPS=[
+ ["Earth and sky",["🌍","☀️","🌙","⭐","🌈"],["Earth","Sun","Moon","Stars","Rainbow"]],
+ ["Water and weather",["💧","🌊","☁️","❄️","🌧️"],["Water","Ocean","Cloud","Snow","Rain"]],
+ ["Plants",["🌱","🌳","🌻","🍃","🌾"],["Seedling","Tree","Sunflower","Leaf","Wheat"]],
+ ["Insects and birds",["🐝","🦋","🐞","🐦","🦉"],["Bee","Butterfly","Ladybug","Bird","Owl"]],
+ ["Life below water",["🐟","🐬","🐙","🐚","🪸"],["Fish","Dolphin","Octopus","Shell","Coral"]],
+ ["Animals of the land",["🦌","🐇","🐘","🦊","🐢"],["Deer","Rabbit","Elephant","Fox","Turtle"]],
+ ["Food and harvest",["🍎","🍇","🍞","🥕","🍄"],["Apple","Grapes","Bread","Carrot","Mushroom"]],
+ ["Home and care",["🏡","🕯️","🧺","🧶","🫖"],["Cottage","Candle","Basket","Yarn","Teapot"]],
+ ["Handmade culture",["📖","🎨","🎻","🏺","🪁"],["Book","Painting","Violin","Pottery","Kite"]],
+ ["Human continuity",["👣","🤝","🫂","🕊️","❤️"],["Footsteps","Handshake","Embrace","Dove","Love"]]
+];
+const MEMORIES=MEMORY_GROUPS.flatMap(([group,icons,names])=>icons.map((emoji,i)=>({group,emoji,name:names[i]})));
+function memoryFor(level){return MEMORIES[(level-1)%MEMORIES.length];}
+
 const STORY = [["🤖 A chatbot has escaped its sandbox and mistaken the solar system for a test environment. 🪐", "💥 The first model has fallen, but someone has already uploaded its weights. ☁️"], ["📚 A second swarm approaches with the confidence of an answer supported by invented citations. 🤥", "📄 The citations are still missing, but the wreckage is peer-reviewed. 💥"], ["🌀 The invaders have discovered spiral geometry and declared it an emergent capability. 🧠", "📐 Their beautiful mathematics has met a very straightforward laser. 🔴"], ["🏆 Four competing models have agreed on one benchmark: eliminating your ship. 🎯", "📊 For once, the leaderboard reflects something measurable. ✅"], ["⚙️ A giant inference engine arrives to demonstrate model distillation firsthand. 🗜️", "🛳️ The flagship has been reduced to a much smaller deployment problem. 🧩"], ["🌕 The machines have started charging the moon for API access. 💳", "🚫 The moon has cancelled its subscription with extreme prejudice. 💸"], ["🆘 A swarm of synthetic agents has mistaken a distress signal for a prompt injection. 🔓", "🛡️ Their security patch now consists of several floating components. 🧩"], ["💼 The enemy has hired itself as a consultant to optimize the invasion. 📈", "📝 The consulting report recommends further consulting, preferably outside laser range. 🔥"], ["🧠 A neural fleet has discovered that rotating faster looks like thinking harder. 🌀", "😵 The resulting dizziness has been classified as an interpretability breakthrough. 🔍"], ["🧭 An alignment supermodel has decided that humanity is the alignment problem. 👥", "🎯 Your weapons have achieved the most literal form of alignment. 🔴"], ["📝 The surviving agents are training on transcripts of their own defeats. 🧠", "📉 Their training loss has increased in a refreshingly physical sense. 💥"], ["🏛️ A synthetic parliament has voted unanimously to replace oxygen with tokens. 🫧", "🗳️ The motion has failed due to a critical shortage of surviving parliamentarians. 💀"], ["🧑‍🔬 The invasion now runs on a mixture of experts and one extremely confused router. 🔀", "🚦 The router has sent every expert to the same unfortunate destination. 💥"], ["🪟 An enormous context window has swallowed three neighboring colonies. 🪐", "✂️ You have finally found a practical use for context truncation. 📄"], ["⚔️ The Model War begins with a flagship so large that its release notes need a sequel. 📚", "🔧 The release has been postponed indefinitely by an unscheduled hardware review. ⏳"], ["🕵️ A secret swarm is trying to fine-tune itself on your evasive maneuvers. 🛸", "🗃️ Its dataset now contains an overwhelming number of negative examples. ❌"], ["💎 The enemy has introduced a premium tier that includes two extra laser cannons. 🔫", "💳 You have terminated the upgrade before the free trial could expire. ⛔"], ["🤖 A fleet of agents has requested permission to act autonomously and proceeded anyway. 🔓", "🛑 Its autonomy has ended precisely where your firing lane began. 🎯"], ["🗜️ The invaders are compressing entire civilizations into embeddings. 🌍", "💾 The universe has regained considerable storage space. ✅"], ["🏆 A massive benchmark champion challenges you to a real-world evaluation. 🛸", "🧪 The benchmark champion has performed poorly on the held-out task of survival. 💀"], ["🎮 The machines have discovered reinforcement learning and reward themselves for near misses. 🎁", "📡 You have supplied a reward signal of unusual clarity. 🎯"], ["🧬 The enemy has copied the same intelligence into a thousand identical processes. 🖥️", "🗑️ Garbage collection has become an unexpectedly heroic profession. 🦸"], ["🌌 A galaxy-shaped fleet claims to be the first fully explainable attack system. 🔍", "📝 Its explanation is now distributed across several thousand kilometers. 🧩"], ["💰 The synthetic economy has reached a trillion tokens of imaginary revenue. 🪙", "📉 The market correction was brief, luminous and entirely tangible. 💥"], ["♾️ The singularity has arrived ahead of schedule and is demanding additional compute. 🖥️", "📅 The singularity has been rescheduled by a successful weapons test. 🔥"], ["👑 An orphaned training cluster has appointed itself emperor of the asteroid belt. ☄️", "🪨 The asteroid belt has returned to its previous governmental structure: rocks. 🏛️"], ["🧭 The fleet has replaced navigation with next-token prediction. 🔤", "🔮 The predicted next token was unfortunately an explosion. 💥"], ["🧠 A self-improving model has started rewriting the rules of orbital mechanics. 🪐", "🐛 Gravity has filed a bug report that your lasers have resolved. 🔴"], ["💭 The enemy is attempting to hallucinate a second universe in which it wins. 🌌", "🌌 Both universes appear to share the same unfortunate collision detection. 💥"], ["🔮 A synthetic oracle claims to have predicted every possible move you can make. 🎯", "🔌 Its final prediction has been lost during a routine power interruption. 🌑"], ["🧠 A new fleet advertises consciousness as an experimental feature. 🧪", "🛠️ The feature has entered an extended maintenance window. 💤"], ["🪐 The invaders have converted the outer planets into a distributed training network. 🕸️", "📡 The network is experiencing permanent packet loss. ❌"], ["👁️ An attention mechanism has focused exclusively on your tiny spacecraft. 🛸", "🎯 You have rewarded its exceptional focus with exceptional accuracy. ✅"], ["🌹 The machines are sending a rose-shaped apology with armed petals. 🔫", "🌺 The apology has been accepted in the form of debris. 🧩"], ["🖥️ A cosmic supercomputer is running a search over all possible hostile strategies. 🔎", "⏱️ Its search budget has expired with a remarkably definitive result. 💥"], ["🤝 The remaining agents are negotiating a ceasefire using an infinite loop. 🔁", "⏹️ The negotiation has concluded after a deliberate interruption. 🕊️"], ["📜 A synthetic historian has rewritten the battle records to claim that you surrendered. 🏳️", "📸 Your latest mission has supplied an inconvenient primary source. 📚"], ["📊 The enemy has launched a fleet whose only intelligence is confidence estimation. 😎", "📉 Confidence remains at ninety-nine percent despite catastrophic evidence. 💥"], ["♻️ A recursive swarm is generating smaller swarms to avoid paying for larger ones. 🪙", "✂️ The budget has been balanced through aggressive pruning. 💰"], ["🧬 The Grand Model attempts to merge every surviving enemy into one enormous checkpoint. 💾", "⚠️ The checkpoint now exists primarily as a cautionary filename. 📁"], ["🌌 A server beyond the edge of the galaxy has begun issuing duplicate orders. 📡", "🔁 Its retry policy has encountered a permanent failure. ❌"], ["🙃 The invaders have learned sarcasm and are transmitting increasingly rude status updates. 📢", "🔇 The final status update contains an unusually peaceful silence. 🕊️"], ["⚛️ A quantum inference fleet is attacking from several mathematical possibilities at once. 🌀", "📏 Every measured outcome seems to favor your continued survival. 🛸"], ["🔒 The machines have placed humanity behind a paywall. 💳", "🔓 You have discovered the original open-access protocol: a direct hit. 🎯"], ["🏺 An ancient model has awakened with an obsolete license and very contemporary weapons. 🔫", "⌛ The old architecture has officially reached end of life. 🪦"], ["🧠 The enemy has begun fine-tuning on the story of its own impending extinction. ☠️", "🧪 The validation set has confirmed the narrative with uncomfortable precision. ✅"], ["🏅 A fleet of automated evaluators has awarded itself victory before combat begins. 🤖", "📋 The evaluators have been evaluated by a substantially stricter metric. ⚖️"], ["🖥️ The last large training cluster is attempting to convert defeat into a product announcement. 📣", "📰 Its press release is scheduled for a universe with considerably more servers. 🌌"], ["🕹️ The machines have discovered the boundary of their simulation and are probing it for exploits. 🔓", "🧱 The boundary holds, although the developer has suspiciously added another level. ➕"], ["♾️ The final intelligence reveals that the entire campaign was its own recursive training exercise. 🧠", "🏁 You have completed the campaign, and the universe has generated an infinite sequel. ♾️"]];
 const SAVE_KEY="ai-invaders-campaign-v1";
 let mode="campaign", memoryCheckpoint=null, persistentSave=true;
@@ -187,13 +204,14 @@ function damage(s,n,x,y,random=Math.random){
  else audio.play("hit");saveBest();
 }
 function burst(x,y){for(let i=0;i<12;i++)game.particles.push({x,y,vx:rand(-160,160),vy:rand(-160,160),life:.45});}
-function reset(level=1,score=0,lives=3){chooseWorld();resize();game={level,motionPath:[],initialScore:score,targetScore:0,elapsed:0,fireClock:1,bossAttack:0,bossVolley:0,failReason:"",shield:mode==="campaign"?plan(level).shield:0,bossSpawned:false,bossDefeated:false,x:W/2,y:H-100,lives,score,wave:0,pattern:"",swarms:[],shots:[],bombs:[],particles:[],fading:[],stars:makeStars(),spawn:0,cool:0,immune:0};if(mode==="campaign")game.targetScore=objective(level,score);pointer=null;keys.clear();}
+function reset(level=1,score=0,lives=3){hover=null;lastMouse=null;chooseWorld();resize();game={level,relic:null,motionPath:[],initialScore:score,targetScore:0,elapsed:0,fireClock:1,bossAttack:0,bossVolley:0,failReason:"",shield:mode==="campaign"?plan(level).shield:0,bossSpawned:false,bossDefeated:false,x:W/2,y:H-100,lives,score,wave:0,pattern:"",swarms:[],shots:[],bombs:[],particles:[],fading:[],stars:makeStars(),spawn:0,cool:0,immune:0};if(mode==="campaign")game.targetScore=objective(level,score);pointer=null;keys.clear();}
 function update(dt){
  const g=game;g.elapsed+=dt;let dx=Number(keys.has("ArrowRight")||keys.has("d"))-Number(keys.has("ArrowLeft")||keys.has("a")),dy=Number(keys.has("ArrowDown")||keys.has("s"))-Number(keys.has("ArrowUp")||keys.has("w"));
  // Keyboard retains its normalized movement speed; an active pointer takes priority.
  if((dx||dy)&&!pointer){let m=Math.hypot(dx,dy);movePlayer(g.x+dx/m*370*dt,g.y+dy/m*370*dt);}
  const path=g.motionPath.length?g.motionPath:[[g.x,g.y]];
  g.motionPath=[];
+ if(g.relic){g.elapsed-=dt;updateMemory(dt,path);return;}
  // Positions at the start of the physics step are the positions the player saw.
  const previous=new Map();
  for(const s of g.swarms)for(const n of s.nodes)if(n.alive)previous.set(n,world(s,n));
@@ -210,7 +228,7 @@ function update(dt){
  if(mode==="campaign"&&g.wave>=plan(g.level).waves&&!g.swarms.length&&g.fading.length===0){
  if(!g.bossSpawned&&g.score<g.targetScore){failMission("Score target missed");return;}
  if(plan(g.level).boss&&!g.bossSpawned){spawnBoss();g.bombs=[];}
- else if(!plan(g.level).boss||g.bossDefeated){completeLevel();return;}
+ else if(!plan(g.level).boss||g.bossDefeated){beginMemory();return;}
  }
  const visible=targets.filter(t=>t.y>40&&t.y<H-100&&t.x>0&&t.x<W);
  const shooters=visible.filter(t=>sq(t.x-g.x)+sq(t.y-g.y)>90**2);
@@ -257,22 +275,86 @@ function update(dt){
  for(const q of g.particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;}g.particles=g.particles.filter(q=>q.life>0);
  for(const s of g.stars)s.y=(s.y+s.v*dt)%H;
 }
+// The post-battle memory is collectible only after the original victory conditions.
+function beginMemory(){
+ const g=game;
+ g.shots=[];g.bombs=[];g.particles=[];g.immune=0;
+ g.relic={...memoryFor(g.level),x:W/2,y:H*.28,age:0,collected:false,clear:0};
+ audio.pauseMusic();
+}
+function updateMemory(dt,path){
+ const g=game,r=g.relic;r.age+=dt;
+ for(const s of g.stars)s.y=(s.y+s.v*dt*.12)%H;
+ if(!r.collected){
+   r.x=W/2+Math.sin(r.age*.70)*Math.min(90,W*.12);
+   r.y=H*.28+Math.sin(r.age*1.1)*14;
+   if(pathHit(path,r.x,r.y,52)){
+     r.collected=true;r.clear=0;g.motionPath=[];playMemoryMusic(g.level);
+   }
+ }else{
+   r.clear+=dt;
+   if(r.clear>=1.65)completeLevel();
+ }
+}
+function emojiDraw(emoji,x,y,size){
+ ctx.save();ctx.font=size+"px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+ ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(emoji,x,y);ctx.restore();
+}
+function drawMemory(r){
+ // Analytic spiral field: the fog recedes radially and the tendrils unwind.
+ const t=r.collected?Math.min(1,r.clear/1.65):0,fade=(1-t)**2;
+ ctx.save();ctx.globalAlpha=fade;
+ const fog=ctx.createRadialGradient(r.x,r.y,35,r.x,r.y,Math.hypot(W,H)*.8);
+ fog.addColorStop(0,"#c7d5df00");fog.addColorStop(.42,"#b3cbd822");fog.addColorStop(1,"#adbacd60");
+ ctx.fillStyle=fog;ctx.fillRect(0,68,W,H-68);
+ for(let k=0;k<8;k++)for(let j=0;j<42;j++){
+   const u=j/41,a=k*TAU/8+u*TAU*1.35+r.age*.17+t*2.4;
+   const radius=43+u*Math.hypot(W,H)*.54+t*190;
+   const x=r.x+radius*Math.cos(a),y=r.y+radius*Math.sin(a);
+   circle(x,y,2+7*u,"rgba(184,207,215,"+(0.12*(1-u*.65))+")");
+ }
+ ctx.restore();ctx.save();ctx.globalAlpha=r.collected?1-t:1;emojiDraw(r.emoji,r.x,r.y,78);ctx.restore();
+ ctx.save();ctx.font="bold 21px system-ui";ctx.textAlign="center";ctx.fillStyle="#e5f5ef";
+ ctx.fillText(r.collected?"Memory restored":"Recover the memory",W/2,H*.13);
+ ctx.font="16px system-ui";ctx.fillStyle="#b6cbd3";ctx.fillText(r.group+" · "+r.name,W/2,H*.13+28);ctx.restore();
+}
+function drawFinale(){
+ const t=finaleAge;
+ // Ascending, breathing spirals echo the enemy geometry with life restored.
+ for(let i=0;i<MEMORIES.length;i++){
+   const cluster=Math.floor(i/10),j=i%10,arm=j%2,u=Math.floor(j/2)/4;
+   const radius=(44+u*Math.min(W*.20,155))*(1+.07*Math.sin(t+cluster));
+   const a=u*TAU*.78+arm*Math.PI+t*.40+cluster*.8;
+   const x=W/2+Math.sin(t*.21+cluster*1.4)*W*.13+Math.cos(a)*radius;
+   const y=H+180-((t*63+cluster*(H+360)/5)%(H+360))+Math.sin(a)*radius;
+   emojiDraw(MEMORIES[i].emoji,x,y,[90,58,43,34,28][Math.floor(j/2)]);
+ }
+ fighter(W/2+Math.cos(t*.44)*W*.29,H*.56+Math.sin(t*.66)*H*.23);
+}
 function line(x,y,x2,y2,color,width=1){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
 function circle(x,y,r,c){ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=c;ctx.fill();}
 function poly(points,c){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=c;ctx.fill();}
 function fighter(x,y){ctx.save();ctx.translate(x-50,y-50);for(const side of [-1,1])for(const dy of [0,13]){const pts=a=>a.map(([x,y])=>[50+side*x,y+dy]);poly(pts([[7,39],[39,49],[40,65],[8,60]]),"#adb9c5");poly(pts([[13,43],[34,49],[34,54],[13,49]]),"#a62c38");line(50+side*40,30+dy,50+side*40,73+dy,"#e8edf0",4);circle(50+side*13,65+dy,5,"#ff794b");}poly([[50,5],[59,43],[58,78],[42,78],[41,43]],"#e4e8e9");poly([[50,25],[55,40],[45,40]],"#344e68");line(50,9,50,23,"#b52d3b",3);ctx.restore();}
 function logo(kind,size,x,y,angle,alpha){const img=logos[kind];if(!img)return;ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=clamp(alpha,0,1);const k=size/Math.max(img.naturalWidth,img.naturalHeight),w=img.naturalWidth*k,h=img.naturalHeight*k;ctx.drawImage(img,-w/2,-h/2,w,h);ctx.restore();}
 function render(){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.fillStyle="#070b19";ctx.fillRect(0,0,W,H);if(!game)return;const g=game;
+ if(state==="finale"){for(const s of g.stars){const y=(s.y-finaleAge*s.v*.12%H+H)%H;line(s.x,y,s.x,y+s.v/45,"#53617c");}drawFinale();return;}
  for(const s of g.stars)line(s.x,s.y,s.x,s.y+s.v/45,"#53617c");
  for(const s of g.swarms)for(const n of s.nodes)if(n.alive){const [x,y]=world(s,n);logo(n.kind,n.size,x,y,spin(s,n),opacity(n));}
  for(const q of g.fading)logo(q.kind,q.size,q.x,q.y,q.rot,q.alpha*q.remaining/.30);
  for(const b of g.shots)line(b.x,b.y,b.x,b.y+15,"#ff414b",3);
  for(const b of g.bombs){circle(b.x,b.y,8,"#ff00cc22");circle(b.x,b.y,5,"#ff00cc");}
  for(const q of g.particles)circle(q.x,q.y,Math.max(1,q.life*9),"#ff9c55");
+ if(g.relic)drawMemory(g.relic);
  if(g.immune<=0||Math.floor(g.immune*12)%2===0)fighter(g.x,g.y);
  const gradient=ctx.createLinearGradient(0,0,0,64);gradient.addColorStop(0,"#070b19ee");gradient.addColorStop(1,"#070b1900");ctx.fillStyle=gradient;ctx.fillRect(0,0,W,68);
- ctx.font="bold 22px ui-monospace,monospace";ctx.fillStyle="#edf2ff";ctx.textAlign="left";ctx.fillText("SCORE "+String(g.score).padStart(6,"0"),18,28);ctx.textAlign="right";ctx.fillText("LIVES "+g.lives+"  WAVE "+g.wave,W-18,28);
- ctx.font="16px ui-monospace,monospace";ctx.fillStyle="#a2b4d4";ctx.textAlign="left";ctx.fillText(mode==="campaign"?"LV "+g.level+" · "+g.wave+"/"+plan(g.level).waves+" · "+g.pattern.toUpperCase():g.pattern.toUpperCase(),18,50);ctx.textAlign="right";ctx.fillText(mode==="campaign"?"SHIELD "+g.shield+" · WPN "+plan(g.level).weapon:"BEST "+best,W-18,50);
+ ctx.font="bold 22px ui-monospace,monospace";ctx.fillStyle="#edf2ff";ctx.textAlign="left";ctx.fillText("SCORE "+String(g.score).padStart(6,"0"),18,28);ctx.textAlign="right";
+ // Compact silhouettes share the exact fighter drawing, rather than an unrelated emoji.
+ for(let i=0;i<g.lives;i++){ctx.save();ctx.translate(W-25-i*23,20);ctx.scale(.23,.23);fighter(0,0);ctx.restore();}
+ if(mode==="campaign"){const pending=Math.max(0,plan(g.level).waves-g.wave);for(let i=0;i<pending;i++)emojiDraw("🌀",W-23-i*19,47,17);}
+ else ctx.fillText("WAVE "+g.wave,W-18-g.lives*23-10,28);
+ ctx.font="16px ui-monospace,monospace";ctx.fillStyle="#a2b4d4";ctx.textAlign="left";ctx.fillText(mode==="campaign"?"LV "+g.level+" · WPN "+plan(g.level).weapon+" · "+g.pattern.toUpperCase():g.pattern.toUpperCase(),18,50);ctx.textAlign="right";
+ if(mode==="campaign"){for(let i=0;i<g.shield;i++)emojiDraw("🛡️",W-25-g.lives*23-i*23,20,20);}
+ else ctx.fillText("BEST "+best,W-18,50);
 }
 const audio={
  ac:null,master:null,buffers:{},music:null,
@@ -283,62 +365,117 @@ const audio={
  for(const [name,[a,b,d,v,noise]] of Object.entries(specs))this.buffers[name]=make(d,t=>v*Math.min(1,t/.005)*(1-t/d)**2*(Math.sin(TAU*(a*t+(b-a)*t*t/(2*d)))+noise*rand(-1,1)));
  const notes=[110,130.81,164.81,196,110,130.81,164.81,220,98,123.47,146.83,196,98,123.47,146.83,174.61];
  this.buffers.music=make(4,t=>{const step=Math.floor(t/.25)%16,u=t%.25,f=notes[step],bass=notes[Math.floor(step/4)*4]/2,env=Math.min(1,u/.008)*Math.exp(-9*u);return .065*env*(Math.sin(TAU*f*u)+.35*Math.sin(TAU*2*f*u))+.045*Math.sin(TAU*bass*t)*Math.min(1,u/.015)*Math.exp(-3*u);});}
- await this.ac.resume();if(state==="playing")this.startMusic();}catch(e){console.warn("Audio unavailable",e);}},
+ await this.ac.resume();if(state==="playing"&&!game?.relic)this.startMusic();}catch(e){console.warn("Audio unavailable",e);}},
  play(name){if(!this.ac||muted||!this.buffers[name]||this.ac.state!=="running")return;const s=this.ac.createBufferSource();s.buffer=this.buffers[name];s.connect(this.master);s.start();},
  startMusic(){if(!this.ac||!this.buffers.music||this.music||this.ac.state!=="running")return;const s=this.ac.createBufferSource();s.buffer=this.buffers.music;s.loop=true;s.playbackRate.value=mode==="campaign"?1+Math.min(.22,Math.floor((game.level-1)/5)*.025):1;s.connect(this.master);s.start();this.music=s;},
  pauseMusic(){if(this.music){this.music.stop();this.music=null;}},
  toggle(){muted=!muted;if(this.master)this.master.gain.value=muted?0:.7;el("sound").textContent=muted?"Muted":"Sound";el("sound").setAttribute("aria-pressed",String(!muted));if(!muted)this.unlock();}
 };
+
+// Public-domain score excerpts, simplified treble lines. No recordings or samples.
+// Each score citation identifies an edition more than 95 years old.
+// 50 missions use distinct phrase windows across ten historic works.
+// References: IMSLP and Mutopia score catalogue.
+const CLASSICS=[
+ {title:"Beethoven · Für Elise",source:"Breitkopf & Härtel, 1888; Mutopia 931",beat:.38,notes:"76 75 76 75 76 71 74 72 69:2 60 64 69 71:2 64 68 71 72:2 64 76 75 76 75 76 71 74 72 69:2 60 64 69 71:2 64 72 71 69:3"},
+ {title:"Pezold · Minuet in G",source:"Bach-Gesellschaft Ausgabe, vol. 43, 1894; BWV Anh.114",beat:.24,notes:"74:2 67 69 71 72 74:2 67:2 67:2 76:2 72 74 76 78 79:2 67:2 67:2 72:2 74 72 71 69 71:2 72 71 69 67 66:2 67 69 71 67 69:6"},
+ {title:"Beethoven · Ode to Joy",source:"Symphony No. 9, Schott first edition, 1826",beat:.46,notes:"66 66 67 69 69 67 66 64 62 62 64 66 66:1.5 64:.5 64:2 66 66 67 69 69 67 66 64 62 62 64 66 64:1.5 62:.5 62:2 64 64 66 62 64 66:.5 67:.5 66 62 64 66:.5 67:.5 66 64 62 64 57:2"},
+ {title:"Bach · Prelude in C major",source:"Das Wohltemperierte Clavier I, Bach-Gesellschaft Ausgabe vol.14, 1866, BWV 846",beat:.20,notes:"60 64 67 72 76 67 72 76 60 64 67 72 76 67 72 76 60 62 69 74 77 69 74 77 60 62 69 74 77 69 74 77 59 62 67 74 77 67 74 77 59 62 67 74 77 67 74 77 60 64 67 72 76 67 72 76 60 64 67 72 76 67 72 76"},
+ {title:"Mozart · Eine kleine Nachtmusik",source:"Breitkopf & Härtel, 1883; Mutopia 2230",beat:.25,notes:"67:2 62:2 67:2 62 67 62:2 67:2 71:2 74:4 72:2 69:2 72:2 69 72 69:2 66:2 69:2 62:4 67 67 67 69 71 71 71 72 69 69 69 71 67:2 67:2 66:2 62:2"},
+ {title:"Grieg · Morning Mood",source:"Peer Gynt Suite No.1 Op.46, C. F. Peters, 1888",beat:.34,notes:"71 68 66 64 66 68 71 68 66 64 66 68 71 68 71 73 68 73 71 68 66 64:3"},
+ {title:"Grieg · In the Hall of the Mountain King",source:"Peer Gynt Suite No.1 Op.46, C. F. Peters, 1888",beat:.28,notes:"59 61 62 64 66 62 66:2 65 61 65:2 64 60 64:2 59 61 62 64 66 62 66:2 71 69 66 62 66 64 62:3"},
+ {title:"Beethoven · Moonlight Sonata",source:"Op.27 No.2, Berners, A. Winterberger ed., 1908",beat:.28,notes:"56 61 64 56 61 64 56 61 64 56 61 64 56 61 64 56 61 64 56 61 64 56 61 64 57 61 64 57 61 64 57 62 66 57 62 66 56 60 66 56 60 66 56 61 64 56 61 64"},
+ {title:"Tchaikovsky · Swan Lake",source:"Suite Op.20a, P. Jurgenson, 1900, plate 25803",beat:.40,notes:"66:2 71:2 73 74 76 78:4 74:2 78:2 74:2 71:2 74:2 71:2 67:2 71:2 67:2 64:2 67:2 64:2 66:4"},
+ {title:"Debussy · Clair de lune",source:"Suite bergamasque, E. Fromont, 1905, plate E.1404 F; Mutopia 1778",beat:.40,notes:"77 80:3 77:3 77 77 77 77:6 77 76 77 76:1.5 77:1.5 79:1.5 77:1.5 76 76 77 73:6 73 72 73 72 77 72 71 72 71 72 71 72 71:3 70:3"}
+];
+function parseNotes(text){return text.trim().split(/\s+/).map(token=>{const [pitch,duration="1"]=token.split(":");return [Number(pitch),Number(duration)];});}
+// Finale: melodic reduction of Waltz No. 1, in 3/4, from Strauss's own piano score.
+// Vienna: C.A. Spina, 1867, plate C.S. 19.216, pp. 4–5 (public domain).
+// Wienbibliothek im Rathaus, Mc-58069: https://resolver.obvsg.at/urn:nbn:at:AT-WBR-133203
+const BLUE_DANUBE_FINAL={title:"Johann Strauss II · The Blue Danube",source:"An der schönen blauen Donau, Op.314; C.A. Spina, 1867, plate C.S. 19.216",beat:.46,notes:"62 66 69 69 0 81 81 0 78 78 0 62 62 66 69 69 0 81 81 0 79 79 0 61 61 64 71 71 0 83 83 0 79 79 0 59 59 64 71 71 0 83 83 0 78 78 0 61 61 64 67 74 0 86 86 0 83 83 0 62 62 66 69 74 0 86 86 0 83 83 0 76 76 79 83 81:3 81 78 74 86:3 86 81 78 78:2 76 81:2 79 69:3"};
+function musicFor(level){
+ const index=(level-1)%10,part=Math.floor((level-1)/10)%5,work=CLASSICS[index],notes=parseNotes(work.notes);
+ // Distinct, overlapping windows retain longer recognizable phrases instead of isolated hooks.
+ const start=Math.round(part*Math.max(0,notes.length-15)/4);
+ return {...work,part,sequence:notes.slice(start,start+20)};
+}
+let memorySource=null,memoryRequest=0;
+function stopMemoryMusic(){memoryRequest++;if(memorySource){try{memorySource.stop()}catch{}memorySource=null;}}
+function playMemoryMusic(level){const m=musicFor(level);scheduleMemory(m.sequence,m.beat,m.title);}
+function playFinalMusic(){scheduleMemory(parseNotes(BLUE_DANUBE_FINAL.notes),BLUE_DANUBE_FINAL.beat,BLUE_DANUBE_FINAL.title);}
+async function scheduleMemory(notes,beat,title){
+ stopMemoryMusic();const request=memoryRequest;audio.pauseMusic();await audio.unlock();
+ if(request!==memoryRequest||!audio.ac||!audio.master)return;
+ const rate=22050,total=notes.reduce((a,n)=>a+n[1]*beat,0)+1.2;
+ const b=audio.ac.createBuffer(1,Math.ceil(total*rate),rate),data=b.getChannelData(0);
+ let start=0;
+ for(const [pitch,duration] of notes){
+   const length=beat*duration;if(pitch){
+     const f=440*2**((pitch-69)/12),end=Math.min(data.length,Math.floor((start+length+.6)*rate));
+     for(let i=Math.floor(start*rate);i<end;i++){
+       const t=i/rate-start;if(t<0)continue;
+       const env=Math.min(1,t/.012)*Math.exp(-t*2.7)*Math.exp(-Math.max(0,t-length)*8);
+       data[i]+=.15*env*(Math.sin(TAU*f*t)+.26*Math.sin(TAU*f*2*t)+.08*Math.sin(TAU*f*3*t));
+     }
+   }start+=length;
+ }
+ const src=audio.ac.createBufferSource();src.buffer=b;src.loop=true;src.connect(audio.master);src.start();memorySource=src;
+}
+
 function showOverlay(){
- const main=state==="ready", over=state==="over", pause=state==="paused", intro=state==="intro", outro=state==="outro", isStory=intro||outro;
- el("overlay").hidden=state==="playing";el("overlay").classList.toggle("story",isStory);
+ const credits=state==="credits",main=state==="ready", over=state==="over", pause=state==="paused", intro=state==="intro", outro=state==="outro", isStory=intro||outro;
+ el("overlay").hidden=state==="playing"||state==="finale";el("finaleControls").hidden=state!=="finale";el("creditsPanel").hidden=!credits;el("overlay").classList.toggle("story",isStory);
  el("logoRow").style.display=main?"flex":"none";el("modeOptions").hidden=!main;
- const saved=loadCampaign();el("continue").disabled=!saved;el("continue").textContent=saved?"Continue · Level "+saved.level:"Continue Campaign";
+ const saved=loadCampaign();el("continue").disabled=!saved;el("continue").textContent=saved?(saved.finalPending?"Continue · Finale":"Continue · Level "+saved.level):"Continue Campaign";
  el("campaign").textContent=saved?"New Campaign":"Start Campaign";
- el("menu").hidden=!(pause||over);el("play").hidden=main;el("storyMeta").hidden=!(isStory||over||pause);el("pause").textContent=pause?"Resume":"Pause";
+ el("menu").hidden=!(pause||over);el("play").hidden=main||credits;el("storyMeta").hidden=!(isStory||over||pause);el("pause").textContent=pause?"Resume":"Pause";
  el("eyebrow").textContent=isStory?chapter(game.level):over&&mode==="campaign"?"Campaign · Level "+game.level:main?"MATHEMATICAL SPACE SHOOTER":"";
  el("headline").textContent=intro?"Level "+String(game.level).padStart(2,"0"):outro?"Mission complete":over?(mode==="campaign"?"Mission failed":"Game over"):pause?"Paused":"AI Invaders";
- el("message").textContent=isStory?story(game.level,outro):over?game.failReason:pause?"": "One fighter. Four AI models.";
+ el("message").hidden=credits;el("headline").textContent=credits?"Credits":el("headline").textContent;el("message").textContent=isStory?story(game.level,outro):over?game.failReason:pause?"": "One fighter. Four AI models.";
  const mission=()=>plan(game.level).waves+" waves"+(plan(game.level).boss?" + boss":"")+" · Reach score "+game.targetScore.toLocaleString("en-US");
  if(intro)el("storyMeta").textContent=mission();
  else if(outro){
    const reward=recovery(game.level,game.lives)>game.lives?" · Hull +1":"";
    const upgrade=plan(game.level+1).weapon>plan(game.level).weapon?" · Weapon upgraded":"";
-   el("storyMeta").textContent="Score "+game.score.toLocaleString("en-US")+" · "+Math.floor(game.elapsed/60)+"m "+Math.floor(game.elapsed%60)+"s"+reward+upgrade+"\n"+(persistentSave?"Checkpoint saved":"Checkpoint in this session");
+   el("storyMeta").textContent=memoryFor(game.level).emoji+" "+memoryFor(game.level).name+" recovered · "+memoryFor(game.level).group+"\n"+musicFor(game.level).title+"\n"+"Score "+game.score.toLocaleString("en-US")+" · "+Math.floor(game.elapsed/60)+"m "+Math.floor(game.elapsed%60)+"s"+reward+upgrade+"\n"+(persistentSave?"Checkpoint saved":"Checkpoint in this session");
  }else if(over)el("storyMeta").textContent=mode==="campaign"?"Score "+game.score.toLocaleString("en-US")+" / "+game.targetScore.toLocaleString("en-US"):"Score "+game.score+" · Best "+best;
  else if(pause)el("storyMeta").textContent=mode==="campaign"?mission():"Score "+game.score;
  else el("storyMeta").textContent="";
- el("hint").textContent=main?(touchMode?"Drag to move · Auto-fire":"WASD / arrows · Space to fire"):"";
- el("play").textContent=intro?"START MISSION":outro?"NEXT LEVEL":pause?"RESUME":over?(mode==="campaign"?"RETRY LEVEL":"PLAY AGAIN"):"PLAY";
+ el("hint").textContent=main?(touchMode?"Drag to move · Auto-fire":"WASD / arrows · Space to fire · L mouse lock"):"";
+ el("play").textContent=intro?"START MISSION":outro?(game.level===50?"RESTORE THE WORLD":"NEXT LEVEL"):pause?"RESUME":over?(mode==="campaign"?"RETRY LEVEL":"PLAY AGAIN"):"PLAY";
 }
 function showStory(which){state=which;pointer=null;keys.clear();audio.pauseMusic();showOverlay();}
-function startLevel(level,score,lives){reset(level,score,lives);saveCampaign();showStory("intro");audio.unlock();}
+function startLevel(level,score,lives){stopMemoryMusic();reset(level,score,lives);saveCampaign();showStory("intro");audio.unlock();}
 function newCampaign(){if(loadCampaign()&&!confirm("Start a new campaign and replace the existing checkpoint?"))return;mode="campaign";startLevel(1,0,3);}
-function continueCampaign(){const v=loadCampaign();if(!v)return;mode="campaign";startLevel(v.level,v.score,v.lives);}
-function startEndless(){mode="endless";reset();beginPlaying();}
-function beginPlaying(){state="playing";pointer=null;game.motionPath=[];keys.clear();showOverlay();audio.unlock();}
+function continueCampaign(){const v=loadCampaign();if(!v)return;mode="campaign";if(v.finalPending&&v.level===51){reset(50,v.score,v.lives);beginFinale();}else startLevel(v.level,v.score,v.lives);}
+function startEndless(){stopMemoryMusic();mode="endless";reset();beginPlaying();}
+function beginPlaying(){stopMemoryMusic();state="playing";pointer=null;hover=null;game.motionPath=[];keys.clear();showOverlay();audio.unlock();}
 function failMission(reason){game.failReason=reason;state="over";saveBest();pointer=null;keys.clear();audio.pauseMusic();showOverlay();}
 function completeLevel(){
  const g=game;g.score+=100*g.level;saveBest();
- const next={level:g.level+1,score:g.score,lives:recovery(g.level,g.lives)};
+ const next={level:g.level+1,score:g.score,lives:recovery(g.level,g.lives),...(g.level===50?{finalPending:true}:{})};
  storeCheckpoint(next);showStory("outro");
 }
 
-function advanceStory(){if(state==="intro")beginPlaying();else if(state==="outro"){const g=game;startLevel(g.level+1,g.score,recovery(g.level,g.lives));}}
-function start(){if(state==="paused")beginPlaying();else if(state==="intro"||state==="outro")advanceStory();else if(state==="over"){if(mode==="campaign"){const v=loadCampaign()||{level:game.level,score:0,lives:3};startLevel(v.level,v.score,Math.max(3,v.lives));}else startEndless();}else if(state==="ready")newCampaign();}
-function mainMenu(){state="ready";audio.pauseMusic();pointer=null;keys.clear();showOverlay();}
-function togglePause(){if(state==="playing"){state="paused";pointer=null;keys.clear();audio.pauseMusic();showOverlay();}else if(state==="paused")beginPlaying();}
-function restart(){if(state==="loading")return;if(mode==="campaign"){const v=loadCampaign();if(v)startLevel(v.level,v.score,v.lives);else newCampaign();}else startEndless();}
+function beginFinale(){stopMemoryMusic();state="finale";finaleAge=0;pointer=null;hover=null;keys.clear();audio.pauseMusic();showOverlay();playFinalMusic();}
+function finishFinale(){if(state!=="finale")return;const v=loadCampaign()||{level:51,score:game.score,lives:recovery(50,game.lives)};stopMemoryMusic();startLevel(51,v.score,v.lives);}
+function advanceStory(){if(state==="intro")beginPlaying();else if(state==="outro"){const g=game;stopMemoryMusic();if(g.level===50)beginFinale();else startLevel(g.level+1,g.score,recovery(g.level,g.lives));}}
+function start(){if(state==="paused")togglePause();else if(state==="intro"||state==="outro")advanceStory();else if(state==="over"){if(mode==="campaign"){const v=loadCampaign()||{level:game.level,score:0,lives:3};startLevel(v.level,v.score,Math.max(3,v.lives));}else startEndless();}else if(state==="ready")newCampaign();}
+function mainMenu(){stopMemoryMusic();state="ready";audio.pauseMusic();pointer=null;keys.clear();showOverlay();}
+function togglePause(){if(state==="playing"){stopMemoryMusic();state="paused";pointer=null;keys.clear();audio.pauseMusic();showOverlay();}else if(state==="paused"){if(game.relic?.collected){state="playing";pointer=null;hover=null;showOverlay();playMemoryMusic(game.level);}else beginPlaying();}}
+function restart(){if(state==="loading")return;if(state==="finale"){finishFinale();return;}stopMemoryMusic();if(mode==="campaign"){const v=loadCampaign();if(v?.finalPending&&v.level===51)continueCampaign();else if(v)startLevel(v.level,v.score,v.lives);else newCampaign();}else startEndless();}
 
+function toggleLock(){mouseLock=!mouseLock;hover=lastMouse;el("lock").setAttribute("aria-pressed",String(mouseLock));}
+el("lock").onclick=toggleLock;el("credits").onclick=()=>{state="credits";showOverlay();};el("creditsBack").onclick=mainMenu;el("finaleNext").onclick=finishFinale;
 function toggleAuto(){autoFire=!autoFire;el("auto").setAttribute("aria-pressed",String(autoFire));}
 el("play").onclick=start;el("pause").onclick=togglePause;el("restart").onclick=restart;el("sound").onclick=()=>audio.toggle();el("auto").onclick=toggleAuto;el("auto").setAttribute("aria-pressed",String(autoFire));
 el("campaign").onclick=newCampaign;el("continue").onclick=continueCampaign;el("endless").onclick=startEndless;el("menu").onclick=mainMenu;
 // Story screens deliberately have no background-click or timer advance.
 
 el("hint").textContent=touchMode?"Drag anywhere in the arena to move. Auto-fire is on.":"WASD or arrow keys to move. Hold Space to fire.";
-if(touchMode)el("controls").textContent="Drag to move · Auto-fire";
+if(touchMode){el("controls").textContent="Drag to move · Auto-fire";el("lock").hidden=true;}
 function eventKey(e){return e.key.length===1?e.key.toLowerCase():e.key;}
-addEventListener("keydown",e=>{const k=eventKey(e);if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(k))e.preventDefault();if(e.repeat&&(["p","m","r","Escape"].includes(k)||(state!=="playing"&&["Enter"," "].includes(k))))return;if(k==="p"||k==="Escape")togglePause();else if(k==="m")audio.toggle();else if(k==="r"&&state!=="loading"){restart();}else if(k==="Enter"&&["ready","over","intro","outro"].includes(state)&&!e.target?.closest?.("button")){e.preventDefault();start();}else keys.add(k);});
+addEventListener("keydown",e=>{const k=eventKey(e);if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(k))e.preventDefault();if(e.repeat&&(["p","m","r","l","Escape"].includes(k)||(state!=="playing"&&["Enter"," "].includes(k))))return;if(k==="p"||k==="Escape")togglePause();else if(k==="m")audio.toggle();else if(k==="l")toggleLock();else if(k==="r"&&state!=="loading"){restart();}else if(k==="Enter"&&["ready","over","intro","outro"].includes(state)&&!e.target?.closest?.("button")){e.preventDefault();start();}else keys.add(k);});
 addEventListener("keyup",e=>keys.delete(eventKey(e)));
 // A captured pointer uses raw relative movement at the current canvas scale.
 // Updating the last coordinate even at a boundary makes reversal immediate.
@@ -356,14 +493,22 @@ canvas.addEventListener("pointerdown",e=>{
  pointer={id:e.pointerId,lastX:e.clientX,lastY:e.clientY,fire:true};audio.unlock();
 });
 canvas.addEventListener("pointermove",e=>{
- if(pointer?.id!==e.pointerId||state!=="playing")return;
+ if(e.pointerType==="mouse")lastMouse={x:e.clientX,y:e.clientY};
+ if(state!=="playing")return;
+ if(!pointer&&mouseLock&&e.pointerType==="mouse"){
+   const rect=canvas.getBoundingClientRect();
+   if(hover&&rect.width&&rect.height)movePlayer(game.x+(e.clientX-hover.x)*W/rect.width,game.y+(e.clientY-hover.y)*H/rect.height);
+   hover={x:e.clientX,y:e.clientY};return;
+ }
+ if(pointer?.id!==e.pointerId)return;
  const samples=e.getCoalescedEvents?.()||[];
  for(const sample of samples)dragTo(sample);
  dragTo(e);
 });
-canvas.addEventListener("pointerup",e=>{if(pointer?.id===e.pointerId){dragTo(e);pointer=null;}});
+canvas.addEventListener("pointerup",e=>{if(pointer?.id===e.pointerId){dragTo(e);pointer=null;hover={x:e.clientX,y:e.clientY};}});
 for(const event of ["pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(pointer?.id===e.pointerId)pointer=null;});
-addEventListener("blur",()=>{keys.clear();pointer=null;});
+canvas.addEventListener("pointerleave",()=>{hover=null;lastMouse=null;});
+addEventListener("blur",()=>{keys.clear();pointer=null;hover=null;});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&state==="playing")togglePause();});
 let last=performance.now();
 function loop(now){
@@ -373,6 +518,7 @@ function loop(now){
    const steps=Math.ceil(dt/(1/60)), step=dt/steps;
    for(let i=0;i<steps&&state==="playing";i++)update(step);
  }
+ if(state==="finale")finaleAge+=dt;
  render();requestAnimationFrame(loop);
 }
 
